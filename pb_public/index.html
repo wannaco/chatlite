@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>ChatLite · light web chat on PocketBase</title>
+<style>
+  :root { --ink:#0d1117; --panel:#161b22; --line:#26303d; --text:#e6edf3; --dim:#8b98a5; --accent:#0099e5; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--ink); color:var(--text);
+         font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif; padding:24px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:30px 28px; width:min(520px,100%); }
+  h1 { margin:0 0 6px; font-size:26px; letter-spacing:-.01em; }
+  .sub { margin:0 0 22px; color:var(--dim); font-size:14px; }
+  nav { display:flex; flex-direction:column; gap:10px; }
+  a.btn { display:flex; align-items:center; justify-content:space-between; text-decoration:none; color:var(--text);
+          background:var(--ink); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font-weight:600; }
+  a.btn:hover { border-color:var(--accent); }
+  a.btn small { color:var(--dim); font-weight:400; font-size:12px; }
+  .note { margin-top:18px; color:var(--dim); font-size:12px; }
+  .es { color:var(--dim); font-size:13px; margin-top:14px; }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>ChatLite</h1>
+  <p class="sub">Light web chat on PocketBase — embeddable widget, backend automations and an agent inbox.</p>
+  <nav>
+    <a class="btn" href="/inbox.html">Agent inbox <small>/inbox.html</small></a>
+    <a class="btn" href="/demo.html">Widget demo <small>/demo.html</small></a>
+    <a class="btn" href="/side-by-side.html">Client + inbox side by side <small>/side-by-side.html</small></a>
+    <a class="btn" href="/_/">PocketBase admin <small>/_/</small></a>
+  </nav>
+  <p class="es">Español: <strong>Bandeja del agente</strong> = <a href="/inbox.html" style="color:var(--accent)">/inbox.html</a> · <strong>Demo</strong> = <a href="/demo.html" style="color:var(--accent)">/demo.html</a></p>
+  <p class="note">Widget embed: <code>&lt;script src="https://…/widget.js" data-site="SITE_KEY" defer&gt;&lt;/script&gt;</code></p>
+</main>
+</body>
+</html>
