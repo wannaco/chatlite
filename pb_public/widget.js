@@ -1,0 +1,267 @@
+/*! ChatLite widget — a tiny web chat backed by PocketBase.
+ *
+ *   <script src="https://chat.example.com/widget.js" data-site="SITE_KEY" defer></script>
+ *
+ * Optional: data-api="https://chat.example.com" (defaults to the script origin),
+ *           data-position="left|right" (default right).
+ *
+ * No dependencies. State lives in localStorage (visitor token) so a returning
+ * visitor keeps their conversation.
+ */
+(function () {
+  'use strict';
+
+  var script = document.currentScript || (function () {
+    var s = document.getElementsByTagName('script');
+    return s[s.length - 1];
+  })();
+  if (!script) return;
+
+  var SITE_KEY = script.getAttribute('data-site');
+  if (!SITE_KEY) { console.warn('[ChatLite] data-site is required'); return; }
+
+  var API = (script.getAttribute('data-api') || script.src.replace(/\/widget\.js(\?.*)?$/, '')).replace(/\/$/, '');
+  var POSITION = script.getAttribute('data-position') === 'left' ? 'left' : 'right';
+  var STORE = 'chatlite_token_' + SITE_KEY;
+
+  // ── i18n (en / es) ──────────────────────────────────────────────────────
+  var I18N = {
+    es: {
+      chat: 'Chat', close: 'Cerrar', open: 'Abrir chat',
+      placeholder: 'Escribí tu mensaje…', send: 'Enviar',
+      note: 'Respuesta automática · si no contestamos, seguimos por WhatsApp',
+      waLabel: 'Seguir por WhatsApp ↗',
+      waMsg: 'Hola, vengo del chat de la web. Quiero hacer una consulta.',
+      unavailable: 'El chat no está disponible ahora.',
+      connect: 'No se pudo conectar.'
+    },
+    en: {
+      chat: 'Chat', close: 'Close', open: 'Open chat',
+      placeholder: 'Type your message…', send: 'Send',
+      note: 'Automatic reply · if nobody answers, we\'ll continue on WhatsApp',
+      waLabel: 'Continue on WhatsApp ↗',
+      waMsg: 'Hi, I am coming from the website chat. I would like to ask a question.',
+      unavailable: 'Chat is not available right now.',
+      connect: 'Could not connect.'
+    }
+  };
+  // data-lang on the script tag wins; otherwise the site's `lang` field (default es)
+  var LANG = (script.getAttribute('data-lang') || '').toLowerCase();
+  if (LANG !== 'en' && LANG !== 'es') LANG = 'es';
+  function t(k) {
+    return (I18N[LANG] && I18N[LANG][k]) || I18N.es[k] || k;
+  }
+
+  var state = {
+    open: false,
+    token: null,
+    site: null,
+    messages: [],
+    sending: false,
+    polling: null,
+    unread: 0,
+    seen: 0
+  };
+
+  try { state.token = localStorage.getItem(STORE) || null; } catch (e) {}
+
+  // ── styles ───────────────────────────────────────────────────────────────
+  var css = [
+    '.cl-root{position:fixed;bottom:20px;' + POSITION + ':20px;z-index:2147483000;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}',
+    '.cl-btn{width:56px;height:56px;border-radius:50%;border:0;cursor:pointer;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.25);transition:transform .15s ease;background:var(--cl-accent,#0099e5)}',
+    '.cl-btn:hover{transform:scale(1.06)}',
+    '.cl-btn svg{width:26px;height:26px;fill:currentColor}',
+    '.cl-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#e03b3b;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}',
+    '.cl-panel{position:absolute;bottom:70px;' + POSITION + ':0;width:min(360px,calc(100vw - 32px));height:min(520px,calc(100vh - 110px));background:#fff;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.28);display:none;flex-direction:column;overflow:hidden;color:#101318}',
+    '.cl-panel.cl-open{display:flex}',
+    '.cl-head{background:var(--cl-accent,#0099e5);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between}',
+    '.cl-head b{font-size:15px}',
+    '.cl-close{background:none;border:0;color:#fff;font-size:22px;line-height:1;cursor:pointer;opacity:.85;padding:0 4px}',
+    '.cl-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:#f6f7f9}',
+    '.cl-msg{max-width:82%;padding:8px 12px;border-radius:14px;white-space:pre-wrap;word-break:break-word}',
+    '.cl-msg.cl-visitor{align-self:flex-end;background:var(--cl-accent,#0099e5);color:#fff;border-bottom-right-radius:4px}',
+    '.cl-msg.cl-bot,.cl-msg.cl-agent{align-self:flex-start;background:#fff;border:1px solid #e3e6ea;border-bottom-left-radius:4px}',
+    '.cl-msg.cl-agent{border-color:var(--cl-accent,#0099e5)}',
+    '.cl-foot{border-top:1px solid #e3e6ea;padding:10px;display:flex;flex-direction:column;gap:8px;background:#fff}',
+    '.cl-form{display:flex;gap:8px}',
+    '.cl-input{flex:1;border:1px solid #d6dbe1;border-radius:10px;padding:9px 11px;font:inherit;outline:none}',
+    '.cl-input:focus{border-color:var(--cl-accent,#0099e5)}',
+    '.cl-send{border:0;border-radius:10px;background:var(--cl-accent,#0099e5);color:#fff;font-weight:600;padding:0 14px;cursor:pointer}',
+    '.cl-send[disabled]{opacity:.5;cursor:default}',
+    '.cl-wa{font-size:12.5px;text-align:center;text-decoration:none;color:var(--cl-accent,#0099e5);font-weight:600}',
+    '.cl-note{font-size:11px;color:#8b98a5;text-align:center}'
+  ].join('');
+  var style = document.createElement('style');
+  style.textContent = css;
+  document.head.appendChild(style);
+
+  // ── DOM ──────────────────────────────────────────────────────────────────
+  var root = document.createElement('div');
+  root.className = 'cl-root';
+  root.style.position = 'fixed';
+  root.innerHTML =
+    '<div class="cl-panel" role="dialog" aria-label="' + t('chat') + '">' +
+      '<div class="cl-head"><b class="cl-title">' + t('chat') + '</b><button class="cl-close" aria-label="' + t('close') + '">×</button></div>' +
+      '<div class="cl-body"></div>' +
+      '<div class="cl-foot">' +
+        '<form class="cl-form"><input class="cl-input" type="text" autocomplete="off" placeholder="' + t('placeholder') + '" maxlength="1000">' +
+        '<button class="cl-send" type="submit">' + t('send') + '</button></form>' +
+        '<a class="cl-wa" target="_blank" rel="noopener" style="display:none"></a>' +
+        '<div class="cl-note">' + t('note') + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<button class="cl-btn" aria-label="' + t('open') + '">' +
+      '<svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg>' +
+      '<span class="cl-badge" style="display:none">0</span>' +
+    '</button>';
+  document.body.appendChild(root);
+
+  var panel = root.querySelector('.cl-panel');
+  var body = root.querySelector('.cl-body');
+  var form = root.querySelector('.cl-form');
+  var input = root.querySelector('.cl-input');
+  var sendBtn = root.querySelector('.cl-send');
+  var btn = root.querySelector('.cl-btn');
+  var badge = root.querySelector('.cl-badge');
+  var title = root.querySelector('.cl-title');
+  var waLink = root.querySelector('.cl-wa');
+
+  // ── api ──────────────────────────────────────────────────────────────────
+  function post(path, data) {
+    return fetch(API + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, json: j }; }); });
+  }
+
+  function applyLang(l) {
+    if (l === 'en' || l === 'es') LANG = l;
+    input.placeholder = t('placeholder');
+    sendBtn.textContent = t('send');
+    root.querySelector('.cl-close').setAttribute('aria-label', t('close'));
+    btn.setAttribute('aria-label', t('open'));
+    var note = root.querySelector('.cl-note');
+    if (note) note.textContent = t('note');
+    if (state.site && state.site.whatsapp) waLink.textContent = t('waLabel');
+  }
+
+  function applySite(site) {
+    if (!site) return;
+    state.site = site;
+    if (site.lang) applyLang(String(site.lang).toLowerCase());
+    if (site.accent) root.style.setProperty('--cl-accent', site.accent);
+    title.textContent = site.name || t('chat');
+    if (site.whatsapp) {
+      var msg = encodeURIComponent(t('waMsg'));
+      waLink.href = 'https://wa.me/' + String(site.whatsapp).replace(/\D/g, '') + '?text=' + msg;
+      waLink.textContent = t('waLabel');
+      waLink.style.display = '';
+    }
+  }
+
+  function renderMessages() {
+    var html = '';
+    for (var i = 0; i < state.messages.length; i++) {
+      var m = state.messages[i];
+      var role = m.role === 'visitor' ? 'visitor' : (m.role === 'agent' ? 'agent' : 'bot');
+      html += '<div class="cl-msg cl-' + role + '">' + escapeHtml(m.body) + '</div>';
+    }
+    body.innerHTML = html;
+    body.scrollTop = body.scrollHeight;
+    if (state.open) { state.seen = state.messages.length; updateBadge(); }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  function updateBadge() {
+    var n = state.open ? 0 : Math.max(0, state.messages.length - state.seen);
+    state.unread = n;
+    badge.style.display = n ? 'flex' : 'none';
+    badge.textContent = String(n);
+  }
+
+  function startPolling() {
+    stopPolling();
+    state.polling = setInterval(function () {
+      if (!state.token || !state.open) return;
+      fetch(API + '/api/chat/messages?token=' + encodeURIComponent(state.token))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (d && d.messages && d.messages.length !== state.messages.length) {
+            state.messages = d.messages;
+            renderMessages();
+          }
+        })
+        .catch(function () {});
+    }, 2500);
+  }
+  function stopPolling() { if (state.polling) { clearInterval(state.polling); state.polling = null; } }
+
+  // ── flow ─────────────────────────────────────────────────────────────────
+  function open() {
+    state.open = true;
+    panel.classList.add('cl-open');
+    if (state.token) {
+      // returning visitor: refresh messages then poll
+      fetch(API + '/api/chat/messages?token=' + encodeURIComponent(state.token))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { if (d && d.messages) { state.messages = d.messages; renderMessages(); } })
+        .catch(function () {});
+      startPolling();
+    } else {
+      post('/api/chat/session', { site_key: SITE_KEY, page: location.href })
+        .then(function (res) {
+          if (!res.ok) { body.innerHTML = '<div class="cl-note">' + t('unavailable') + ' (HTTP ' + res.status + ' / ' + API + ')</div>'; return; }
+          state.token = res.json.token;
+          try { localStorage.setItem(STORE, state.token); } catch (e) {}
+          applySite(res.json.site);
+          state.messages = res.json.messages || [];
+          renderMessages();
+          startPolling();
+        })
+        .catch(function (e) { body.innerHTML = '<div class="cl-note">' + t('connect') + ' (' + (e && e.message ? e.message : 'no detail') + ')</div>'; });
+    }
+    input.focus();
+  }
+
+  function close() {
+    state.open = false;
+    panel.classList.remove('cl-open');
+    stopPolling();
+  }
+
+  btn.addEventListener('click', function () { state.open ? close() : open(); });
+  root.querySelector('.cl-close').addEventListener('click', close);
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var text = input.value.trim();
+    if (!text || state.sending || !state.token) return;
+    state.sending = true; sendBtn.disabled = true;
+    input.value = '';
+    // optimistic
+    state.messages.push({ id: 'tmp-' + Date.now(), role: 'visitor', body: text });
+    renderMessages();
+    post('/api/chat/message', { token: state.token, text: text })
+      .then(function (res) {
+        state.sending = false; sendBtn.disabled = false;
+        if (res.ok && res.json.messages) { state.messages = res.json.messages; renderMessages(); }
+      })
+      .catch(function () { state.sending = false; sendBtn.disabled = false; });
+  });
+
+  // Returning visitor who already has a token: fetch the site config quietly so
+  // the button shows the right colour before the panel is opened.
+  if (state.token) {
+    post('/api/chat/session', { site_key: SITE_KEY, token: state.token, page: location.href })
+      .then(function (res) {
+        if (res.ok) { applySite(res.json.site); state.messages = res.json.messages || []; updateBadge(); }
+      })
+      .catch(function () {});
+  }
+})();

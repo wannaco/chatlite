@@ -1,0 +1,131 @@
+# ChatLite — a light web chat on PocketBase
+
+A small embeddable chat widget for businesses that just need *"don't lose the visitor"* — a real chat with
+automations in the backend, without Chatwoot's four containers and 4 GB of RAM. Everything runs on one
+PocketBase binary (SQLite, ~40–80 MB RAM).
+
+- **Bilingual (EN / ES)** — widget language per site (`lang: es | en`), inbox UI language toggle.
+- **Automations in the panel** — keyword rules, business hours, lead capture, webhooks (n8n / Google Chat / Slack / Discord).
+- **One container** — PocketBase + hooks + inbox + widget; built to `ghcr.io/wannaco/chatlite`.
+
+> **Status:** v0.1 — widget, routes, automations, agent inbox and the Automations panel work end to end.
+> Licensed under the PolyForm Internal Use License (free internal/personal use, no redistribution) — see
+> [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Run it (Docker)
+
+```bash
+docker run -d --name chatlite -p 8090:8090 \
+  -v chatlite-data:/data \
+  -e PB_ADMIN_EMAIL=you@example.com \
+  -e PB_ADMIN_PASSWORD='a-long-password' \
+  ghcr.io/wannaco/chatlite:latest
+```
+
+The entrypoint creates the PocketBase superuser from those two env vars (first boot, idempotent) and
+serves on 8090. Then:
+
+- **Widget demo:** `/demo.html` · **Agent inbox:** `/inbox.html` · **Admin:** `/_/`
+
+## Run it (local dev)
+
+```bash
+cp .env.example .env        # fill PB_ADMIN / PB_PASS — there is NO default password in the code
+set -a; . ./.env; set +a
+
+./pocketbase superuser upsert "$PB_ADMIN" "$PB_PASS" --dir=./pb_data   # first time
+python3 setup.py            # collections + seed the mayorga-demo site (uses PB_ADMIN/PB_PASS)
+./dev.sh start              # or: ./dev.sh status | logs | restart | stop
+```
+
+- **Demo page:** http://127.0.0.1:8093/demo.html (Mayorga Autopartes with the widget)
+- **Agent inbox:** http://127.0.0.1:8093/inbox.html (superuser login — see `.env`)
+- **Admin:** http://127.0.0.1:8093/_/
+- **Side-by-side view:** http://127.0.0.1:8093/side-by-side.html
+
+### Credentials
+
+Nothing sensitive is committed. `.env` and `pb_public/demo-config.js` are gitignored.
+
+- `setup.py` needs `PB_ADMIN` / `PB_PASS` in the environment and refuses to run without them.
+- The inbox login's **"Entrar con la cuenta demo"** button only appears if `pb_public/demo-config.js`
+  exists (local dev only) and defines `window.CHATLITE_DEMO = { email, password }`:
+
+  ```js
+  window.CHATLITE_DEMO = { email: 'admin@example.com', password: '…' };
+  ```
+
+### PocketBase binary
+
+PocketBase moved off GitHub — releases live at **https://ganigeorgiev.com/pocketbase/pocketbase**.
+The `Dockerfile` downloads **v0.43.3** (release record `d9b135udzmc2ifa`) at build time; the GitHub repo
+stops at 0.40.6. `./pocketbase update` fetches from there too.
+
+## Collections (all locked — no collection API access)
+
+| Collection | Purpose |
+|---|---|
+| `chat_sites` | one row per customer site: `site_key`, `lang`, `greeting`, `away_message`, `hours`, `utc_offset`, `whatsapp`, `accent`, `rules`, `notify_webhook`, `bot_enabled`, `enabled` |
+| `chat_visitors` | one per browser: `site`, `token` (stored in localStorage), `name`, `email`, `phone`, `page`, `last_seen` |
+| `chat_conversations` | per visitor: `site`, `visitor`, `status`, `bot` (true until a human replies), `tags`, `unread_agent`, `last_message_at` |
+| `chat_messages` | `conversation`, `role` (visitor / bot / agent / system), `body` |
+
+`setup.py` holds the exact field definitions; the site row is the whole per-client config.
+
+## Routes (pb_hooks/chatlite.pb.js)
+
+| Route | Who | What |
+|---|---|---|
+| `POST /api/chat/session` | widget | `{site_key, token?, page?}` → `{token, site, conversation, messages}`; creates visitor + conversation and sends the greeting |
+| `POST /api/chat/message` | widget | `{token, text}` → stores the message, runs the automations, returns all messages |
+| `GET /api/chat/messages?token=` | widget | poll (the widget polls every 2.5 s while open) |
+| `POST /api/chat/agent-reply` | superuser | `{conversation, text, agent?}` → agent message, flips `bot` off |
+
+Handlers run in an isolated JSVM runtime, so the helpers live in `pb_hooks/utils.js` and are pulled in with
+`require(__hooks + "/utils.js")`.
+
+## Automations (after every visitor message, while `bot` is on)
+
+1. **Business hours** — outside `hours` (site-local via `utc_offset`) send `away_message` once, tag `after-hours`.
+2. **Keyword rules** — `rules: [{match: [...], reply, tag}]`; first hit per rule replies once and tags the conversation.
+3. **Lead capture** — an email or phone number in the message is saved on the visitor, tagged `lead`, and POSTed to `notify_webhook` (`{event:"chatlite.lead", site, conversation, visitor, message}`) — e.g. into n8n.
+   - **Webhook shape is auto-adapted by URL:** `chat.googleapis.com` (Google Chat incoming webhook) and `hooks.slack.com` get `{"text": "🔔 Nuevo lead…"}`; `discord.com/api/webhooks` gets `{"content": …}`; anything else gets the raw ChatLite JSON (n8n, Zapier, your own endpoint).
+   - Google Chat: Space → Apps & integrations → Webhooks → copy URL → paste it in **Automatizaciones → Webhook**.
+4. **Human takeover** — once an agent replies, `bot` goes false and later messages fire `chatlite.message` webhooks instead of bot replies.
+
+### Editing them
+
+Everything above is data on the site's `chat_sites` record, not code. Two ways to change it:
+
+- **In the inbox UI:** the **⚙** button (top-left) opens **Automatizaciones / Automations** — greeting, away
+  message, WhatsApp, accent, widget language (ES/EN), webhook, bot/site switches, the weekly hours grid and
+  the keyword rules (add / remove / edit) — and saves with `Guardado ✓` / `Saved ✓`.
+- **Or** PocketBase admin → `/_/` → `chat_sites` → record → edit `hours` / `rules` JSON by hand.
+
+## Languages (EN / ES)
+
+- **Widget:** follows the site's `lang` field (`es` default, or `en`). Also overridable per embed with
+  `<script … data-lang="en">`.
+- **Inbox:** the **ES / EN** button (sidebar and login card) switches the whole UI; the choice is stored
+  in `localStorage`. Built-in EN starting point with `setup.py` / the seed migration (`mayorga-demo`, ES).
+
+## Widget
+
+```html
+<script src="https://chat.example.com/widget.js" data-site="SITE_KEY" defer></script>
+```
+
+Vanilla JS, ~13 KB uncompressed, no dependencies; injects its own styles, uses the site's `accent` colour,
+keeps the visitor token in `localStorage`, renders bot/agent/visitor bubbles, and shows a
+**"Seguir por WhatsApp" / "Continue on WhatsApp"** link when the site has a `whatsapp` number.
+
+## CI/CD
+
+Push to `main` → GitHub Actions (`.github/workflows/build-push.yml`) builds the `Dockerfile`
+(linux/amd64 + linux/arm64) and pushes `ghcr.io/wannaco/chatlite:latest` and `:<sha>`.
+
+## Next steps
+
+- **Inbox hardening** — per-agent accounts (today it's superuser-only), canned replies, unread sound/desktop notifications, search/assignment.
+- **Per-site rules** — today keyword + hours + webhook; later: quick replies for the agent, handoff to WhatsApp after N turns, simple menus (ChatKit-style), rate limits.
+- **Ops** — `pb_data` volume + nightly copy, one PB for many client sites (`chat_sites` is already the tenant key).

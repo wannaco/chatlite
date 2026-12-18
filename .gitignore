@@ -1,0 +1,10 @@
+pocketbase
+pb.zip
+checksums.txt
+pb_data/
+
+# never commit credentials
+.env
+.env.*
+!.env.example
+pb_public/demo-config.js

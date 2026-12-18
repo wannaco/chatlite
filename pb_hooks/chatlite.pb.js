@@ -1,0 +1,132 @@
+/// <reference path="../pb_data/types.d.ts" />
+/**
+ * ChatLite routes. Each handler runs in its own isolated JSVM runtime, so the
+ * helpers live in utils.js and are pulled in with require(__hooks + "/utils.js").
+ */
+// ── POST /api/chat/session ─────────────────────────────────────────────────
+
+routerAdd("POST", "/api/chat/session", (e) => {
+  var h = require(__hooks + "/utils.js");
+  var body = e.requestInfo().body || {};
+  var site = h.siteByKey(body.site_key);
+  if (!site) return e.json(404, { error: "unknown_site" });
+  if (site.getBool("enabled") === false) return e.json(403, { error: "site_disabled" });
+
+  var visitor = h.visitorByToken(body.token);
+  if (visitor && visitor.getString("site") !== site.id) visitor = null;
+
+  if (!visitor) {
+    var vcol = $app.findCollectionByNameOrId("chat_visitors");
+    visitor = new Record(vcol);
+    visitor.set("site", site.id);
+    visitor.set("token", $security.randomString(40));
+    visitor.set("page", toString(body.page || ""));
+    visitor.set("name", toString(body.name || ""));
+    visitor.set("last_seen", new Date().toISOString());
+    $app.save(visitor);
+
+    var ccol = $app.findCollectionByNameOrId("chat_conversations");
+    var conv = new Record(ccol);
+    conv.set("site", site.id);
+    conv.set("visitor", visitor.id);
+    conv.set("status", "open");
+    conv.set("bot", site.getBool("bot_enabled"));
+    conv.set("tags", "[]");
+    $app.save(conv);
+
+    var greeting = site.getString("greeting");
+    if (greeting) h.addMessage(conv, "bot", greeting);
+  }
+
+  visitor.set("last_seen", new Date().toISOString());
+  $app.save(visitor);
+
+  var conversation = h.latestConversation(visitor.id);
+  return e.json(200, {
+    token: visitor.getString("token"),
+    site: h.publicSite(site),
+    conversation: conversation ? conversation.id : null,
+    messages: conversation ? h.messagesOf(conversation.id) : [],
+  });
+});
+
+// ── POST /api/chat/message ─────────────────────────────────────────────────
+
+routerAdd("POST", "/api/chat/message", (e) => {
+  var h = require(__hooks + "/utils.js");
+  var body = e.requestInfo().body || {};
+  var visitor = h.visitorByToken(body.token);
+  if (!visitor) return e.json(401, { error: "unknown_visitor" });
+
+  var text = toString(body.text || "").trim();
+  if (!text) return e.json(400, { error: "empty_message" });
+  if (text.length > 2000) text = text.substring(0, 2000);
+
+  var site;
+  try {
+    site = $app.findRecordById("chat_sites", visitor.getString("site"));
+  } catch (err) {
+    return e.json(404, { error: "unknown_site" });
+  }
+
+  var conv = h.latestConversation(visitor.id);
+  if (!conv || conv.getString("status") === "closed") {
+    var ccol = $app.findCollectionByNameOrId("chat_conversations");
+    conv = new Record(ccol);
+    conv.set("site", site.id);
+    conv.set("visitor", visitor.id);
+    conv.set("status", "open");
+    conv.set("bot", site.getBool("bot_enabled"));
+    conv.set("tags", "[]");
+    $app.save(conv);
+  }
+
+  h.addMessage(conv, "visitor", text);
+
+  if (conv.getBool("bot")) {
+    h.runAutomations(site, visitor, conv, text);
+  } else {
+    h.notifyWebhook(site, {
+      event: "chatlite.message",
+      site: site.getString("name"),
+      conversation: conv.id,
+      visitor: { name: visitor.getString("name"), email: visitor.getString("email"), phone: visitor.getString("phone") },
+      message: text,
+    });
+  }
+
+  return e.json(200, { messages: h.messagesOf(conv.id) });
+});
+
+// ── GET /api/chat/messages ─────────────────────────────────────────────────
+
+routerAdd("GET", "/api/chat/messages", (e) => {
+  var h = require(__hooks + "/utils.js");
+  var token = e.request.url.query().get("token");
+  var visitor = h.visitorByToken(token);
+  if (!visitor) return e.json(401, { error: "unknown_visitor" });
+  var conv = h.latestConversation(visitor.id);
+  return e.json(200, { messages: conv ? h.messagesOf(conv.id) : [] });
+});
+
+// ── POST /api/chat/agent-reply (superuser) ─────────────────────────────────
+
+routerAdd("POST", "/api/chat/agent-reply", (e) => {
+  var h = require(__hooks + "/utils.js");
+  var body = e.requestInfo().body || {};
+  var conv;
+  try {
+    conv = $app.findRecordById("chat_conversations", toString(body.conversation || ""));
+  } catch (err) {
+    return e.json(404, { error: "unknown_conversation" });
+  }
+  var text = toString(body.text || "").trim();
+  if (!text) return e.json(400, { error: "empty_message" });
+
+  conv.set("bot", false); // a human took over
+  conv.set("agent", toString(body.agent || "agent"));
+  $app.save(conv);
+  h.addMessage(conv, "agent", text);
+
+  return e.json(200, { messages: h.messagesOf(conv.id) });
+}, $apis.requireSuperuserAuth());
