@@ -134,3 +134,6 @@ cat <<EOF
   Settings: $(pwd)/.env · data: the "chatlite-data" Docker volume
 ────────────────────────────────────────────────────────────────────────
 EOF
+
+warn "This serves plain HTTP. For a domain + automatic HTTPS, run:  ./setup-https.sh"
+warn "Need it set up for you (Docker + domain + SSL + backups)?  https://booking.thinkcloud.dev/book/free-consultation"

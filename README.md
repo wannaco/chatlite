@@ -28,6 +28,11 @@ curl -fsSL https://raw.githubusercontent.com/wannaco/chatlite/main/install.sh | 
 The script creates `~/chatlite` (compose file + `.env`), asks for your **admin email**, generates a strong
 password, pulls the image, starts ChatLite, and prints the addresses and your login.
 
+> **What the one-liner does and doesn't do:** it assumes **Docker and the compose plugin are already
+> installed**, and it serves **plain HTTP** (fine on a private network or behind your own proxy). For a
+> public domain + automatic HTTPS, run `./setup-https.sh` after installing — it adds one tiny Caddy
+> sidecar and obtains the certificate for you.
+
 ### Option B — from a clone
 
 ```bash
@@ -115,10 +120,27 @@ The format is detected from the URL — nothing else to configure.
 
 ---
 
-## Put it behind HTTPS (recommended)
+## Domain + HTTPS (recommended)
 
-ChatLite speaks plain HTTP on port 8090. To serve it on your own domain with automatic HTTPS, put
-[Caddy](https://caddyserver.com) in front — add this to a `Caddyfile`:
+ChatLite itself speaks plain HTTP. For your own domain with **automatic, auto-renewing HTTPS**, run the
+helper — it adds one tiny Caddy sidecar and does the rest:
+
+```bash
+./setup-https.sh
+```
+
+It asks for your domain (e.g. `chat.example.com`) and an email for Let's Encrypt notices, writes the
+`Caddyfile`, starts Caddy, and prints your `https://…` addresses. You need a real public domain pointed
+at the server, with ports **80/443** open.
+
+**On Cloudflare?** Two options:
+
+- Proxy the DNS record through Cloudflare (orange cloud) — the default Let's Encrypt flow still works.
+- Or use a **Cloudflare Origin Certificate**: choose option 2 in the helper and point it at the `.pem` /
+  `.key` you downloaded from Cloudflare. Caddy serves those instead (no ACME needed). The key is copied
+  into `./caddy-certs/` (gitignored — never commit it).
+
+Prefer your own reverse proxy (Traefik / nginx / Dokploy / Caddy)? Point it at `127.0.0.1:8090`:
 
 ```caddyfile
 chat.yourbusiness.com {
@@ -126,9 +148,22 @@ chat.yourbusiness.com {
 }
 ```
 
-Traefik, nginx or Dokploy work just as well — point them at `127.0.0.1:8090`.
+Once HTTPS is on, run every future command with the HTTPS file:
+
+```bash
+docker compose -f docker-compose.https.yml pull
+docker compose -f docker-compose.https.yml up -d
+```
 
 (Desktop notifications and some browser features need HTTPS — the widget itself works either way.)
+
+---
+
+## Need a hand? (professional setup)
+
+Want it fully handled — Docker, domain/DNS, HTTPS, backups and monitoring on your VPS? We deploy and
+manage ChatLite (and the rest of your stack) for you.
+[Book a free consultation](https://booking.thinkcloud.dev/book/free-consultation).
 
 ---
 
@@ -138,6 +173,8 @@ Traefik, nginx or Dokploy work just as well — point them at `127.0.0.1:8090`.
 docker compose pull
 docker compose up -d
 ```
+
+If you enabled HTTPS, add `-f docker-compose.https.yml` to those two commands.
 
 Your data lives in the `chatlite-data` Docker volume — updates never touch it.
 
@@ -154,6 +191,8 @@ docker run --rm -v chatlite-data:/data -v "$PWD":/backup alpine \
 docker compose logs -f      # watch logs
 docker compose down         # stop (data stays)
 ```
+
+If you enabled HTTPS, add `-f docker-compose.https.yml` to those commands too.
 
 ---
 

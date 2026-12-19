@@ -8,3 +8,6 @@ pb_data/
 .env.*
 !.env.example
 pb_public/demo-config.js
+
+# never commit TLS private keys (Cloudflare origin-cert mode)
+caddy-certs/

@@ -1,0 +1,43 @@
+# ChatLite with automatic HTTPS — the same one container, plus a tiny Caddy
+# sidecar for your domain + SSL certificate (Let's Encrypt, auto-renewing).
+#
+#   ./setup-https.sh              # guided (asks domain + email)
+#   docker compose -f docker-compose.https.yml up -d
+#
+# ChatLite stays internal (exposed only on the private network); Caddy is the
+# only service with public ports (80/443) and reverse-proxies to chatlite:8090.
+services:
+  chatlite:
+    image: ghcr.io/wannaco/chatlite:latest
+    restart: unless-stopped
+    expose:
+      - "8090"
+    volumes:
+      - chatlite-data:/data
+    environment:
+      PB_ADMIN_EMAIL: "${CHATLITE_ADMIN_EMAIL}"
+      PB_ADMIN_PASSWORD: "${CHATLITE_ADMIN_PASSWORD}"
+      PB_PORT: "8090"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      CHATLITE_DOMAIN: "${CHATLITE_DOMAIN:?set CHATLITE_DOMAIN in .env (run ./setup-https.sh)}"
+      CHATLITE_ACME_EMAIL: "${CHATLITE_ACME_EMAIL:-}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+      - ./caddy-certs:/certs:ro
+    depends_on:
+      - chatlite
+
+volumes:
+  chatlite-data:
+  caddy-data:
+  caddy-config:
