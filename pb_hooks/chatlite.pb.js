@@ -95,6 +95,11 @@ routerAdd("POST", "/api/chat/message", (e) => {
   if (conv.getBool("bot")) {
     h.runAutomations(site, visitor, conv, text);
   } else {
+    // the bot is off: the visitor is waiting for a human -> queue it as pending
+    if (conv.getString("status") !== "closed") {
+      conv.set("status", "pending");
+      $app.save(conv);
+    }
     h.notifyWebhook(site, {
       event: "chatlite.message",
       site: site.getString("name"),
@@ -153,6 +158,7 @@ routerAdd("POST", "/api/chat/agent-reply", (e) => {
   }
 
   conv.set("bot", false); // a human took over
+  conv.set("status", "open");   // answered -> leaves the pending queue
   conv.set("agent", agentName);
   if (!conv.getString("assignee") && agentId) conv.set("assignee", agentId);
   $app.save(conv);

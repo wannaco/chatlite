@@ -346,6 +346,7 @@ function runAutomations(site, visitor, conv, text) {
         if (hit.handoff) {
           addMessage(conv, "bot", hit.reply || menu.handoff_message || "Te paso con una persona del equipo.");
           conv.set("bot", false);
+          conv.set("status", "pending");   // waiting for a human -> shows in the queue
           $app.save(conv);
           addTag(conv, "handoff");
           return;

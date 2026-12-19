@@ -49,6 +49,17 @@
   .tag.bot { color:var(--accent); border-color:rgba(0,153,229,.4); }
   .tag.lead { color:var(--good); border-color:rgba(63,185,80,.4); }
   .tag.after-hours { color:var(--warn); border-color:rgba(210,153,34,.4); }
+  .filters button.queue { color:var(--warn); }
+  .filters button.queue.has { border-color:var(--warn); color:var(--warn); background:rgba(210,153,34,.14); font-weight:700; }
+  .conv .left { display:flex; align-items:center; gap:6px; min-width:0; }
+  .conv .av { width:20px; height:20px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:#fff; flex:0 0 auto; letter-spacing:.02em; }
+  .conv.pending { border-left:3px solid var(--warn); padding-left:11px; background:rgba(210,153,34,.07); }
+  .conv.pending .last { color:var(--text); }
+  .conv.mine { background:rgba(0,153,229,.09); }
+  .conv.sel { background:rgba(0,153,229,.16); }
+  .conv.sel.mine { background:rgba(0,153,229,.2); }
+  .tag.queued { color:var(--warn); border-color:rgba(210,153,34,.6); font-weight:700; }
+  .assignee-chip { display:inline-flex; align-items:center; gap:5px; padding:1px 8px 1px 2px; border-radius:999px; background:rgba(0,153,229,.12); border:1px solid rgba(0,153,229,.4); color:var(--text); font-size:11px; font-weight:600; white-space:nowrap; }
   .unread { background:var(--bad); color:#fff; border-radius:999px; font-size:11px; font-weight:700; padding:1px 7px; }
   .filters select { flex:1; min-width:0; background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:7px; padding:5px 6px; font-size:12px; outline:none; }
   .thread-head select { background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:7px; padding:4px 6px; font-size:12px; outline:none; max-width:170px; }
@@ -155,6 +166,7 @@
       </div>
     </div>
     <div class="filters" id="filters">
+      <button data-f="pending" id="queueBtn" class="queue">Cola</button>
       <button data-f="open" class="on" data-i18n="fOpen">Abiertas</button>
       <button data-f="all" data-i18n="fAll">Todas</button>
     </div>
@@ -177,6 +189,7 @@
         <span class="name" id="tName">—</span>
         <span class="sub" id="tSub"></span>
         <span class="spacer"></span>
+        <span class="sub" data-i18n="assignLbl">Asignar</span>
         <select id="assignSel" title="Asignar"></select>
         <button id="takeBot" data-i18n-title="takeBotTitle" title="Devolver la conversación al bot" data-i18n="botToggle">Bot on/off</button>
         <button id="closeConv" data-i18n="close">Cerrar</button>
@@ -229,7 +242,7 @@
     es: {
       loginSub: 'Entrá con tu cuenta de administrador de PocketBase.', signIn: 'Entrar', demoSignIn: 'Entrar con la cuenta demo',
       badCreds: 'Credenciales inválidas', conversations: 'Conversaciones', connecting: 'conectando…', live: 'en vivo', reconnecting: 'reconectando…',
-      logout: 'Salir', fOpen: 'Abiertas', fAll: 'Todas', pickConv: 'Elegí una conversación', back: '← Chats',
+      logout: 'Salir', fOpen: 'Abiertas', fAll: 'Todas', fQueue: 'Cola', queued: 'Esperando', assignedTo: 'Asignado a', meLbl: 'mío', assignLbl: 'Asignar', pickConv: 'Elegí una conversación', back: '← Chats',
       botToggle: 'Bot on/off', takeBotTitle: 'Devolver la conversación al bot', close: 'Cerrar',
       replyPh: 'Escribí la respuesta como agente…', send: 'Enviar', now: 'ahora', min: 'min', h: 'h',
       noConvs: 'Sin conversaciones', visitor: 'Visitante', agent: 'Agente', bot: 'Bot',
@@ -249,7 +262,7 @@
     en: {
       loginSub: 'Sign in with your PocketBase admin account.', signIn: 'Sign in', demoSignIn: 'Sign in with the demo account',
       badCreds: 'Invalid credentials', conversations: 'Conversations', connecting: 'connecting…', live: 'live', reconnecting: 'reconnecting…',
-      logout: 'Sign out', fOpen: 'Open', fAll: 'All', pickConv: 'Pick a conversation', back: '← Chats',
+      logout: 'Sign out', fOpen: 'Open', fAll: 'All', fQueue: 'Queue', queued: 'Waiting', assignedTo: 'Assigned to', meLbl: 'me', assignLbl: 'Assign', pickConv: 'Pick a conversation', back: '← Chats',
       botToggle: 'Bot on/off', takeBotTitle: 'Hand the conversation back to the bot', close: 'Close',
       replyPh: 'Write your reply as an agent…', send: 'Send', now: 'just now', min: 'min', h: 'h',
       noConvs: 'No conversations', visitor: 'Visitor', agent: 'Agent', bot: 'Bot',
@@ -420,12 +433,40 @@
   }
 
   // ── render ───────────────────────────────────────────────────────────────
+  function agentInitials(name) {
+    var parts = String(name || '').trim().split(/[\s@._-]+/).filter(Boolean);
+    if (!parts.length) return '?';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+  }
+  function agentShort(name) {
+    var v = String(name || '').trim();
+    if (v.indexOf('@') !== -1) v = v.split('@')[0];
+    return v.split(/\s+/)[0] || v;
+  }
+  function agentColor(seed) {
+    var h = 0, str = String(seed || '');
+    for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 360;
+    return 'hsl(' + h + ' 55% 42%)';
+  }
+
   function renderList() {
-    var list = conversations.filter(function (c) {
-      if (filter !== 'all' && c.status === 'closed') return false;
+    var base = conversations.filter(function (c) {
       if (siteFilter !== 'all' && c.site !== siteFilter) return false;
       if (assignFilter === 'mine' && (!me || c.assignee !== me.id)) return false;
       if (assignFilter === 'unassigned' && c.assignee) return false;
+      return true;
+    });
+    // pending queue: conversations waiting for a human reply
+    var pendingN = base.filter(function (c) { return c.status === 'pending'; }).length;
+    var qb = document.getElementById('queueBtn');
+    if (qb) {
+      qb.textContent = t2('fQueue') + (pendingN ? ' (' + pendingN + ')' : '');
+      qb.classList.toggle('has', pendingN > 0);
+    }
+    var list = base.filter(function (c) {
+      if (filter === 'pending') return c.status === 'pending';
+      if (filter !== 'all' && c.status === 'closed') return false;
       return true;
     });
     document.getElementById('list').innerHTML = list.map(function (c) {
@@ -433,14 +474,22 @@
       var who = v.name || v.phone || v.email || t2('visitor') + ' ' + c.visitor.slice(-5);
       var tags = c.tags || [];
       if (typeof tags === 'string') { try { tags = JSON.parse(tags); } catch (e) { tags = []; } }
-      return '<div class="conv' + (sel && sel.id === c.id ? ' sel' : '') + '" data-id="' + c.id + '">' +
-        '<div class="top"><span class="who">' + esc(who) + '</span>' +
-        (c.unread_agent > 0 ? '<span class="unread">' + c.unread_agent + '</span>' : '<span class="when">' + when(c.last_message_at) + '</span>') +
+      var isPending = c.status === 'pending';
+      var isMine = !!(me && c.assignee && c.assignee === me.id);
+      var ag = c.assignee ? agentsById[c.assignee] : null;
+      var agName = ag ? (ag.name || ag.email) : '';
+      var cls = 'conv' + (sel && sel.id === c.id ? ' sel' : '') + (isPending ? ' pending' : '') + (isMine ? ' mine' : '');
+      return '<div class="' + cls + '" data-id="' + c.id + '">' +
+        '<div class="top"><span class="left">' +
+          (ag ? '<span class="av" style="background:' + agentColor(c.assignee) + '">' + esc(agentInitials(agName)) + '</span>' : '') +
+          '<span class="who">' + esc(who) + '</span></span>' +
+          (c.unread_agent > 0 ? '<span class="unread">' + c.unread_agent + '</span>' : '<span class="when">' + when(c.last_message_at) + '</span>') +
         '</div><div class="last">' + esc(c.last_message || '—') + '</div>' +
         '<div class="meta">' +
+          (isPending ? '<span class="tag queued">⏳ ' + t2('queued') + '</span>' : '') +
+          (ag ? '<span class="assignee-chip" title="' + t2('assignedTo') + ' ' + esc(agName) + '"><span class="av" style="background:' + agentColor(c.assignee) + '">' + esc(agentInitials(agName)) + '</span>' + esc(agentShort(agName)) + (isMine ? ' · ' + t2('meLbl') : '') + '</span>' : '') +
           (c.bot ? '<span class="tag bot">' + t2('botOn') + '</span>' : '<span class="tag">' + t2('human') + '</span>') +
-          (c.assignee && agentsById[c.assignee] ? '<span class="tag">' + esc(agentsById[c.assignee].name || agentsById[c.assignee].email) + '</span>' : '') +
-          tags.map(function (t) { return '<span class="tag ' + esc(t) + '">' + esc(t) + '</span>'; }).join('') +
+          tags.filter(function (t) { return !(isPending && t === 'handoff'); }).map(function (t) { return '<span class="tag ' + esc(t) + '">' + esc(t) + '</span>'; }).join('') +
           (c.status === 'closed' ? '<span class="tag">' + t2('closed') + '</span>' : '') +
         '</div></div>';
     }).join('') || '<div style="padding:20px;color:var(--dim)">' + t2('noConvs') + '</div>';
@@ -612,7 +661,7 @@
     })
       .then(function (d) {
         messages = d.messages || messages;
-        if (!internal) sel.bot = false;
+        if (!internal) { sel.bot = false; sel.status = 'open'; }
         document.getElementById('internalNote').checked = false;
         renderThread(); renderThreadHead(); renderList();
       })
