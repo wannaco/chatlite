@@ -242,7 +242,8 @@
       aAddRule: '+ Agregar regla', aKw: 'palabras clave, separadas por coma', aReply: 'respuesta del bot', aTag: 'etiqueta (pricing…)',
       aRemove: 'Quitar', aLang: 'Idioma del widget', and: 'a', noSite: 'No hay sitio configurado',
       aMenu: 'Menú (botones)', aMenuPrompt: 'Pregunta del menú', aAddMenu: '+ Agregar opción', aMenuLabel: 'Texto del botón', aMenuHandoff: 'Pasar a humano',
-      internalNote: 'Nota interna', signOn: 'Firma', noteLabel: 'Nota interna', allSites: 'Todos los sitios', cannedPh: 'Plantillas…', aCanned: 'Respuestas rápidas', aAddCanned: '+ Agregar respuesta', aCannedBody: 'Texto de la respuesta', aCannedShortcut: 'Atajo (precio…)', aSignature: 'Mi firma',
+      internalNote: 'Nota interna', signOn: 'Firma', noteLabel: 'Nota interna', allSites: 'Todos los sitios', cannedPh: 'Plantillas…',
+      newSiteOpt: '＋ Nuevo sitio…', newSiteName: 'Nombre del sitio:', newSiteKey: 'site_key (se usa en el widget):', newSiteGreeting: '¡Hola! 👋 ¿En qué te podemos ayudar?', aCanned: 'Respuestas rápidas', aAddCanned: '+ Agregar respuesta', aCannedBody: 'Texto de la respuesta', aCannedShortcut: 'Atajo (precio…)', aSignature: 'Mi firma',
       loadErr: 'No se pudo cargar: ', d0: 'Domingo', d1: 'Lunes', d2: 'Martes', d3: 'Miércoles', d4: 'Jueves', d5: 'Viernes', d6: 'Sábado'
     },
     en: {
@@ -261,7 +262,8 @@
       aAddRule: '+ Add rule', aKw: 'keywords, comma separated', aReply: 'bot reply', aTag: 'tag (pricing…)',
       aRemove: 'Remove', aLang: 'Widget language', and: 'to', noSite: 'No site configured',
       aMenu: 'Menu (buttons)', aMenuPrompt: 'Menu prompt', aAddMenu: '+ Add option', aMenuLabel: 'Button label', aMenuHandoff: 'Hand off to human',
-      internalNote: 'Internal note', signOn: 'Signature', noteLabel: 'Internal note', allSites: 'All sites', cannedPh: 'Canned replies…', aCanned: 'Canned replies', aAddCanned: '+ Add reply', aCannedBody: 'Reply text', aCannedShortcut: 'Shortcut (pricing…)', aSignature: 'My signature',
+      internalNote: 'Internal note', signOn: 'Signature', noteLabel: 'Internal note', allSites: 'All sites', cannedPh: 'Canned replies…',
+      newSiteOpt: '＋ New site…', newSiteName: 'Site name:', newSiteKey: 'site_key (used in the widget):', newSiteGreeting: 'Hi! 👋 How can we help?', aCanned: 'Canned replies', aAddCanned: '+ Add reply', aCannedBody: 'Reply text', aCannedShortcut: 'Shortcut (pricing…)', aSignature: 'My signature',
       loadErr: 'Could not load: ', d0: 'Sunday', d1: 'Monday', d2: 'Tuesday', d3: 'Wednesday', d4: 'Thursday', d5: 'Friday', d6: 'Saturday'
     }
   };
@@ -359,7 +361,8 @@
         var sf = document.getElementById('siteFilter');
         if (!sf) return;
         sf.innerHTML = '<option value="all">' + esc(t2('allSites')) + '</option>' +
-          sitesList.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name || x.site_key) + '</option>'; }).join('');
+          sitesList.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name || x.site_key) + '</option>'; }).join('') +
+          '<option value="__new__">' + esc(t2('newSiteOpt')) + '</option>';
         sf.value = siteFilter;
       }).catch(function () {});
     api('GET', '/api/collections/chat_canned/records?perPage=200&sort=shortcut')
@@ -484,7 +487,27 @@
     renderList();
   });
 
-  document.getElementById('siteFilter').addEventListener('change', function () { siteFilter = this.value; renderList(); });
+  document.getElementById('siteFilter').addEventListener('change', function () {
+    var v = this.value;
+    if (v === '__new__') {
+      var nm = (window.prompt(t2('newSiteName')) || '').trim();
+      if (!nm) { this.value = siteFilter; return; }
+      var defKey = nm.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+      var key = (window.prompt(t2('newSiteKey'), defKey) || '').trim();
+      if (!key) { this.value = siteFilter; return; }
+      var self = this;
+      api('POST', '/api/collections/chat_sites/records', {
+        name: nm, site_key: key,
+        greeting: t2('newSiteGreeting'),
+        enabled: true, bot_enabled: true, lang: LANG, utc_offset: 0, accent: '#0099e5'
+      }).then(function (rec) {
+        siteFilter = rec.id;
+        loadMeta(); renderList();
+      }).catch(function (e) { alert('Error: ' + JSON.stringify(e.data || e)); self.value = siteFilter; });
+      return;
+    }
+    siteFilter = v; renderList();
+  });
   document.getElementById('assignFilter').addEventListener('change', function () { assignFilter = this.value; renderList(); });
   document.getElementById('assignSel').addEventListener('change', function () {
     if (!sel) return;

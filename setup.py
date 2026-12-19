@@ -14,8 +14,8 @@ import urllib.request
 PB = os.environ.get("PB", "http://127.0.0.1:8093").rstrip("/")
 # Credentials are never hardcoded: set PB_ADMIN / PB_PASS in the environment
 # (see .env.example). setup.py refuses to run without them.
-ADMIN_EMAIL = os.environ.get("PB_ADMIN", "")
-ADMIN_PASS = os.environ.get("PB_PASS", "")
+ADMIN_EMAIL = os.environ.get("PB_ADMIN") or os.environ.get("CHATLITE_ADMIN_EMAIL") or ""
+ADMIN_PASS = os.environ.get("PB_PASS") or os.environ.get("CHATLITE_ADMIN_PASSWORD") or ""
 
 SITE_KEY = "mayorga-demo"
 

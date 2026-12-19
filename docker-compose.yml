@@ -1,0 +1,21 @@
+# ChatLite — one container: PocketBase + widget + inbox + automations.
+#
+#   cp .env.example .env   # set CHATLITE_ADMIN_EMAIL / CHATLITE_ADMIN_PASSWORD
+#   docker compose up -d
+#
+# Then open http://<server>:<CHATLITE_PORT>/inbox/
+services:
+  chatlite:
+    image: ghcr.io/wannaco/chatlite:latest
+    restart: unless-stopped
+    ports:
+      - "${CHATLITE_PORT:-8090}:8090"
+    volumes:
+      - chatlite-data:/data
+    environment:
+      PB_ADMIN_EMAIL: "${CHATLITE_ADMIN_EMAIL}"
+      PB_ADMIN_PASSWORD: "${CHATLITE_ADMIN_PASSWORD}"
+      PB_PORT: "8090"
+
+volumes:
+  chatlite-data:
