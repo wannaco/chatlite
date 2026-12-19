@@ -121,6 +121,14 @@
   .rule { border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px; margin-bottom:8px; background:var(--panel2); }
   .rule textarea { min-height:56px; resize:vertical; }
   .btn-primary { background:var(--accent); border:0; color:#fff; font-weight:600; border-radius:9px; padding:9px 18px; }
+  .modal-head select { background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:6px 8px; font:inherit; font-size:12.5px; max-width:230px; margin-left:auto; }
+  .tabs { display:flex; gap:6px; padding:10px 18px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .tabs button { background:transparent; border:1px solid var(--line); border-bottom:0; color:var(--dim); border-radius:8px 8px 0 0; padding:7px 12px; font-size:12.5px; cursor:pointer; }
+  .tabs button.on { border-color:var(--accent); color:var(--text); background:rgba(0,153,229,.12); }
+  .hint { color:var(--dim); font-size:11.5px; line-height:1.45; margin:-4px 0 10px; }
+  .code { display:block; background:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:12px ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--text); white-space:pre-wrap; word-break:break-all; margin:4px 0 8px; }
+  .rowline { display:flex; gap:8px; align-items:center; margin-bottom:10px; }
+  .rowline input { flex:1; background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:8px 10px; font:inherit; outline:none; }
 
   @media (max-width: 820px) {
     #app.on { grid-template-columns: minmax(0, 1fr); }
@@ -213,8 +221,10 @@
   <div class="modal-card">
     <div class="modal-head">
       <b data-i18n="automations">Automatizaciones</b>
+      <select id="automSiteSel"></select>
       <button type="button" class="logout" id="automClose" data-i18n="close">Cerrar</button>
     </div>
+    <div class="tabs" id="automTabs"></div>
     <div class="modal-body" id="automBody"></div>
     <div class="modal-foot">
       <span id="automMsg" class="dim"></span>
@@ -242,7 +252,12 @@
     es: {
       loginSub: 'Entrá con tu cuenta de administrador de PocketBase.', signIn: 'Entrar', demoSignIn: 'Entrar con la cuenta demo',
       badCreds: 'Credenciales inválidas', conversations: 'Conversaciones', connecting: 'conectando…', live: 'en vivo', reconnecting: 'reconectando…',
-      logout: 'Salir', fOpen: 'Abiertas', fAll: 'Todas', fQueue: 'Cola', queued: 'Esperando', assignedTo: 'Asignado a', meLbl: 'mío', assignLbl: 'Asignar', pickConv: 'Elegí una conversación', back: '← Chats',
+      logout: 'Salir', fOpen: 'Abiertas', fAll: 'Todas', fQueue: 'Cola', queued: 'Esperando', assignedTo: 'Asignado a', meLbl: 'mío', assignLbl: 'Asignar',
+      tSite: 'Sitio y widget', tBot: 'Bot', tHours: 'Horario', tNotify: 'Notificaciones', tTeam: 'Equipo', tAdvanced: 'Avanzado',
+      copy: 'Copiar', copied: 'Copiado ✓', embedLbl: 'Código para tu web (al final del body)', siteKeyLbl: 'site_key del widget', siteIdLbl: 'ID del sitio',
+      aWebhookHelp: 'El formato se detecta por la URL: ntfy (push al teléfono), Google Chat, Slack, Discord, o JSON crudo para n8n/Zapier.',
+      aAdvancedNote: 'El código usa este site_key; pegalo antes de cerrar el body en tu sitio.',
+      aNoSignature: 'La firma es por cuenta de agente; iniciá sesión como agente para editarla.', pickConv: 'Elegí una conversación', back: '← Chats',
       botToggle: 'Bot on/off', takeBotTitle: 'Devolver la conversación al bot', close: 'Cerrar',
       replyPh: 'Escribí la respuesta como agente…', send: 'Enviar', now: 'ahora', min: 'min', h: 'h',
       noConvs: 'Sin conversaciones', visitor: 'Visitante', agent: 'Agente', bot: 'Bot',
@@ -262,7 +277,12 @@
     en: {
       loginSub: 'Sign in with your PocketBase admin account.', signIn: 'Sign in', demoSignIn: 'Sign in with the demo account',
       badCreds: 'Invalid credentials', conversations: 'Conversations', connecting: 'connecting…', live: 'live', reconnecting: 'reconnecting…',
-      logout: 'Sign out', fOpen: 'Open', fAll: 'All', fQueue: 'Queue', queued: 'Waiting', assignedTo: 'Assigned to', meLbl: 'me', assignLbl: 'Assign', pickConv: 'Pick a conversation', back: '← Chats',
+      logout: 'Sign out', fOpen: 'Open', fAll: 'All', fQueue: 'Queue', queued: 'Waiting', assignedTo: 'Assigned to', meLbl: 'me', assignLbl: 'Assign',
+      tSite: 'Site & widget', tBot: 'Bot', tHours: 'Hours', tNotify: 'Notifications', tTeam: 'Team', tAdvanced: 'Advanced',
+      copy: 'Copy', copied: 'Copied ✓', embedLbl: 'Snippet for your site (end of body)', siteKeyLbl: 'widget site_key', siteIdLbl: 'Site ID',
+      aWebhookHelp: 'Format auto-detected from the URL: ntfy (phone push), Google Chat, Slack, Discord, or raw JSON for n8n/Zapier.',
+      aAdvancedNote: 'The snippet uses this site_key; paste it before the end of body on your site.',
+      aNoSignature: 'Signature is per agent account; sign in as an agent to edit it.', pickConv: 'Pick a conversation', back: '← Chats',
       botToggle: 'Bot on/off', takeBotTitle: 'Hand the conversation back to the bot', close: 'Close',
       replyPh: 'Write your reply as an agent…', send: 'Send', now: 'just now', min: 'min', h: 'h',
       noConvs: 'No conversations', visitor: 'Visitor', agent: 'Agent', bot: 'Bot',
@@ -782,7 +802,7 @@
   }
 
   // ── automations (edit the chat_sites record) ──────────────────────────────
-  var automSite = null;
+  var automSite = null, automTab = 'site';
   function gv(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
 
   function ruleEl(r) {
@@ -827,6 +847,51 @@
     return div;
   }
 
+  var AUTOM_TABS = [
+    { id: 'site', label: 'tSite' },
+    { id: 'bot', label: 'tBot' },
+    { id: 'hours', label: 'tHours' },
+    { id: 'notify', label: 'tNotify' },
+    { id: 'team', label: 'tTeam' },
+    { id: 'advanced', label: 'tAdvanced' }
+  ];
+
+  function embedSnippet() {
+    var key = (automSite && automSite.site_key) || 'SITE_KEY';
+    return '<scr' + 'ipt src="' + location.origin + '/widget.js" data-site="' + key + '" defer></scr' + 'ipt>';
+  }
+
+  function copyText(btn, text) {
+    function ok() {
+      var old = btn.textContent;
+      btn.textContent = t2('copied');
+      setTimeout(function () { btn.textContent = old; }, 1400);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(ok).catch(function () {});
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); ok(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  }
+
+  function renderAutomTabs() {
+    var wrap = document.getElementById('automTabs');
+    if (!wrap) return;
+    wrap.innerHTML = AUTOM_TABS.map(function (tb) {
+      return '<button type="button" data-tab="' + tb.id + '"' + (tb.id === automTab ? ' class="on"' : '') + '>' + t2(tb.label) + '</button>';
+    }).join('');
+  }
+  function showAutomTab(id) {
+    automTab = id;
+    Array.prototype.forEach.call(document.querySelectorAll('#automTabs button'), function (b) { b.classList.toggle('on', b.dataset.tab === id); });
+    Array.prototype.forEach.call(document.querySelectorAll('#automBody .pane'), function (p) { p.style.display = (p.dataset.pane === id) ? '' : 'none'; });
+  }
+
   function renderAutom() {
     var s = automSite;
     var hours = s.hours || {};
@@ -835,43 +900,87 @@
     if (typeof hours === 'string') { try { hours = JSON.parse(hours); } catch (e) { hours = {}; } }
     var menu = s.menu || {};
     if (typeof menu === 'string') { try { menu = JSON.parse(menu); } catch (e) { menu = {}; } }
-    var h = '';
-    h += '<div class="sec"><h4>' + t2('aMsgs') + '</h4>' +
+
+    // site selector in the modal header
+    var ss = document.getElementById('automSiteSel');
+    if (ss) {
+      var opts = (sitesList && sitesList.length ? sitesList : [s]).map(function (x) {
+        return '<option value="' + esc(x.id) + '">' + esc(x.name || x.site_key) + '</option>';
+      }).join('');
+      ss.innerHTML = opts;
+      ss.value = s.id;
+    }
+
+    function pane(id, html) {
+      return '<div class="pane" data-pane="' + id + '"' + (id === automTab ? '' : ' style="display:none"') + '>' + html + '</div>';
+    }
+
+    // 1 · site & widget
+    var pSite = '<div class="sec">' +
       fld(t2('aName'), 'f_name', s.name) +
-      fld(t2('aGreeting'), 'f_greeting', s.greeting) +
-      fld(t2('aAway'), 'f_away', s.away_message) +
-      fld(t2('aWa'), 'f_whatsapp', s.whatsapp) +
-      fld(t2('aAccent'), 'f_accent', s.accent || '#0099e5', 'color') +
-      fld(t2('aWebhook'), 'f_webhook', s.notify_webhook) +
       '<label class="fld">' + t2('aLang') + '<select id="f_lang">' +
         '<option value="es"' + ((s.lang || 'es') === 'es' ? ' selected' : '') + '>Español</option>' +
         '<option value="en"' + (s.lang === 'en' ? ' selected' : '') + '>English</option>' +
       '</select></label>' +
+      fld(t2('aAccent'), 'f_accent', s.accent || '#0099e5', 'color') +
+      fld(t2('aWa'), 'f_whatsapp', s.whatsapp) +
+      '<label class="chk"><input type="checkbox" id="f_enabled"' + (s.enabled ? ' checked' : '') + '> ' + t2('aSiteOn') + '</label>' +
+      '</div>';
+
+    // 2 · bot: switch + greeting + menu + keyword rules
+    var pBot = '<div class="sec">' +
       '<label class="chk"><input type="checkbox" id="f_bot"' + (s.bot_enabled ? ' checked' : '') + '> ' + t2('aBotOn') + '</label>' +
-      '<label class="chk" style="margin-top:6px"><input type="checkbox" id="f_enabled"' + (s.enabled ? ' checked' : '') + '> ' + t2('aSiteOn') + '</label></div>';
-    h += '<div class="sec"><h4>' + t2('aHours') + '</h4>';
+      fld(t2('aGreeting'), 'f_greeting', s.greeting) +
+      '</div>' +
+      '<div class="sec"><h4>' + t2('aMenu') + '</h4>' +
+      fld(t2('aMenuPrompt'), 'f_menu_prompt', menu.prompt || '') +
+      '<div id="menuList"></div>' +
+      '<button type="button" class="logout" id="addMenuItem">' + t2('aAddMenu') + '</button></div>' +
+      '<div class="sec"><h4>' + t2('aRules') + '</h4><div id="rulesList"></div>' +
+      '<button type="button" class="logout" id="addRule">' + t2('aAddRule') + '</button></div>';
+
+    // 3 · hours + away message
+    var pHours = '<div class="sec"><h4>' + t2('aHours') + '</h4>';
     var days = [t2('d0'), t2('d1'), t2('d2'), t2('d3'), t2('d4'), t2('d5'), t2('d6')];
     for (var d = 0; d < 7; d++) {
       var arr = hours[String(d)] || [];
       var rng = arr[0] || null;
-      h += '<div class="hrow" data-day="' + d + '">' +
+      pHours += '<div class="hrow" data-day="' + d + '">' +
         '<label class="chk"><input type="checkbox" class="h_open"' + (rng ? ' checked' : '') + '> ' + days[d] + '</label>' +
         '<input type="time" class="h_from" value="' + (rng ? esc(rng[0]) : '08:00') + '">' +
         '<span>' + t2('and') + '</span><input type="time" class="h_to" value="' + (rng ? esc(rng[1]) : '18:00') + '"></div>';
     }
-    h += '</div>';
-    h += '<div class="sec"><h4>' + t2('aMenu') + '</h4>' +
-      fld(t2('aMenuPrompt'), 'f_menu_prompt', menu.prompt || '') +
-      '<div id="menuList"></div>' +
-      '<button type="button" class="logout" id="addMenuItem">' + t2('aAddMenu') + '</button></div>';
-    h += '<div class="sec"><h4>' + t2('aCanned') + '</h4><div id="cannedList"></div>' +
+    pHours += '</div><div class="sec"><h4>' + t2('aAway') + '</h4>' + fld(t2('aAway'), 'f_away', s.away_message) + '</div>';
+
+    // 4 · notifications
+    var pNotify = '<div class="sec"><h4>' + t2('aWebhook') + '</h4>' +
+      fld(t2('aWebhook'), 'f_webhook', s.notify_webhook) +
+      '<div class="hint">' + t2('aWebhookHelp') + '</div></div>';
+
+    // 5 · team: canned replies + agent signature
+    var pTeam = '<div class="sec"><h4>' + t2('aCanned') + '</h4><div id="cannedList"></div>' +
       '<button type="button" class="logout" id="addCanned">' + t2('aAddCanned') + '</button></div>';
     if (me && me.collectionName === 'users') {
-      h += '<div class="sec"><h4>' + t2('aSignature') + '</h4>' + fld(t2('aSignature'), 'f_my_signature', me.signature || '') + '</div>';
+      pTeam += '<div class="sec"><h4>' + t2('aSignature') + '</h4>' + fld(t2('aSignature'), 'f_my_signature', me.signature || '') + '</div>';
+    } else {
+      pTeam += '<div class="sec"><div class="hint">' + t2('aNoSignature') + '</div></div>';
     }
-    h += '<div class="sec"><h4>' + t2('aRules') + '</h4><div id="rulesList"></div>' +
-      '<button type="button" class="logout" id="addRule">' + t2('aAddRule') + '</button></div>';
-    document.getElementById('automBody').innerHTML = h;
+
+    // 6 · advanced: site_key, embed snippet, id
+    var pAdv = '<div class="sec"><h4>' + t2('siteKeyLbl') + '</h4>' +
+      '<div class="rowline"><input id="f_sitekey" readonly value="' + esc(s.site_key || '') + '">' +
+      '<button type="button" class="logout" id="copyKey">' + t2('copy') + '</button></div>' +
+      '<h4 style="margin-top:12px">' + t2('embedLbl') + '</h4>' +
+      '<pre class="code" id="embedCode">' + esc(embedSnippet()) + '</pre>' +
+      '<button type="button" class="logout" id="copyEmbed">' + t2('copy') + '</button>' +
+      '<div class="hint" style="margin-top:8px">' + t2('aAdvancedNote') + '</div>' +
+      '<h4 style="margin-top:14px">' + t2('siteIdLbl') + '</h4>' +
+      '<pre class="code">' + esc(s.id || '') + '</pre></div>';
+
+    document.getElementById('automBody').innerHTML =
+      pane('site', pSite) + pane('bot', pBot) + pane('hours', pHours) +
+      pane('notify', pNotify) + pane('team', pTeam) + pane('advanced', pAdv);
+
     var rl = document.getElementById('rulesList');
     (rules || []).forEach(function (r) { rl.appendChild(ruleEl(r)); });
     document.getElementById('addRule').addEventListener('click', function () { rl.appendChild(ruleEl({ match: [], reply: '', tag: '' })); });
@@ -881,22 +990,37 @@
     var cl = document.getElementById('cannedList');
     (automCanned || []).forEach(function (c) { cl.appendChild(cannedRowEl(c)); });
     document.getElementById('addCanned').addEventListener('click', function () { cl.appendChild(cannedRowEl({})); });
+
+    var ck = document.getElementById('copyKey');
+    if (ck) ck.addEventListener('click', function () { copyText(ck, (automSite && automSite.site_key) || ''); });
+    var ce = document.getElementById('copyEmbed');
+    if (ce) ce.addEventListener('click', function () { copyText(ce, embedSnippet()); });
+
+    renderAutomTabs();
     document.getElementById('automMsg').textContent = '';
   }
 
-  function openAutom() {
+  function loadAutomSite(id) {
     var q = '/api/collections/chat_sites/records?perPage=1';
-    if (siteFilter !== 'all') q += '&filter=' + encodeURIComponent("id='" + siteFilter + "'");
-    api('GET', q).then(function (d) {
+    if (id) q += '&filter=' + encodeURIComponent("id='" + id + "'");
+    return api('GET', q).then(function (d) {
       automSite = (d.items || [])[0];
-      if (!automSite) { alert(t2('noSite')); return; }
+      if (!automSite) { alert(t2('noSite')); return null; }
       return api('GET', '/api/collections/chat_canned/records?perPage=200&sort=shortcut&filter=' +
         encodeURIComponent("site='" + automSite.id + "'")).then(function (r) {
         automCanned = r.items || [];
         renderAutom();
         document.getElementById('autom').classList.add('on');
+        return automSite;
       });
-    }).catch(function (e) { alert(t2('loadErr') + JSON.stringify(e.data || e)); });
+    });
+  }
+
+  function openAutom() {
+    automTab = 'site';
+    loadAutomSite(siteFilter !== 'all' ? siteFilter : null).catch(function (e) {
+      alert(t2('loadErr') + JSON.stringify(e.data || e));
+    });
   }
 
   function saveAutom() {
@@ -991,6 +1115,16 @@
   document.getElementById('openAutom').addEventListener('click', openAutom);
   document.getElementById('automClose').addEventListener('click', function () { document.getElementById('autom').classList.remove('on'); });
   document.getElementById('automSave').addEventListener('click', saveAutom);
+  document.getElementById('automTabs').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button');
+    if (!b || !b.dataset.tab) return;
+    showAutomTab(b.dataset.tab);
+  });
+  document.getElementById('automSiteSel').addEventListener('change', function () {
+    var id = this.value;
+    if (!id) return;
+    loadAutomSite(id).catch(function (e) { alert(t2('loadErr') + JSON.stringify(e.data || e)); });
+  });
 
   // existing session?
   if (token) {
