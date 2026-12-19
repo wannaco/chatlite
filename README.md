@@ -117,7 +117,9 @@ The inbox is multi-user: **agents are PocketBase `users`** (auth collection), th
 - **Internal notes** — tick *Nota interna* in the reply bar: stored as `chat_messages.role = note`, shown in
   yellow in the thread, **never** returned by the widget routes.
 - **Canned replies** — collection `chat_canned` (`site`, `shortcut`, `title`, `body`), managed in
-  ⚙ Automatizaciones → *Respuestas rápidas*; pick one from the *Plantillas…* dropdown in the reply bar.
+  ⚙ Automatizaciones → *Respuestas rápidas*. Insert in the reply box with the **`/` autocomplete** (type `/`,
+  filter by shortcut/title, Tab/Enter or click → the body is pasted into the textarea, still editable) or
+  from the *Plantillas…* dropdown. Typing `/precio` and sending without picking also expands on submit.
 - **Signature** — set in ⚙ Automatizaciones → *Mi firma* (your own `users.signature`); the *Firma* checkbox
   in the reply bar appends it to agent replies.
 
