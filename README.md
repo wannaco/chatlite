@@ -127,7 +127,8 @@ website chat.
 - Tapping a button posts its label as a normal visitor message; typing `1`, `2`, … or the label/key
   works too. `submenu` opens a child menu; `handoff: true` replies `handoff_message` and flips `bot` off
   (a human takes over); a normal reply re-sends the main menu.
-- `home_keywords` re-open the menu; the existing keyword `rules` still fire when no menu item matches.
+- `home_keywords` re-open the menu (plus built-in greetings: hola, hey, hello, hi, buenas…); after a pick the
+  menu is not re-sent — type `menu`/`hola` to get it back. The keyword `rules` still fire when no menu item matches.
 - Edit it in the inbox **⚙ Automatizaciones → Menú (botones)** (option label, reply, tag, hand-off)
   or as raw JSON in PocketBase admin.
 

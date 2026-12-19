@@ -173,7 +173,7 @@
       var m = state.messages[i];
       var role = m.role === 'visitor' ? 'visitor' : (m.role === 'agent' ? 'agent' : 'bot');
       html += '<div class="cl-msg cl-' + role + '">' + escapeHtml(m.body) + '</div>';
-      if (i === lastOpt && m.options && m.options.length) {
+      if (i === lastOpt && i === state.messages.length - 1 && m.options && m.options.length) {
         html += '<div class="cl-opts">';
         for (var j = 0; j < m.options.length; j++) {
           var o = m.options[j];

@@ -293,7 +293,8 @@ function runAutomations(site, visitor, conv, text) {
   var menu = getMenu(site);
   if (menu) {
     var ltrim = String(text || "").toLowerCase().trim();
-    var homeK = menu.home_keywords || ["menu", "menú", "inicio"];
+    var homeK = ["menu", "menú", "inicio", "hola", "hey", "hello", "hi", "buenas", "buen día", "buen dia", "buenas tardes", "buenas noches"];
+    if (menu.home_keywords && menu.home_keywords.length) homeK = homeK.concat(menu.home_keywords);
     for (var hk = 0; hk < homeK.length; hk++) {
       if (ltrim === String(homeK[hk]).toLowerCase()) {
         sendMenu(conv, menu);
@@ -325,7 +326,6 @@ function runAutomations(site, visitor, conv, text) {
         }
         if (hit.reply) {
           addMessage(conv, "bot", hit.reply);
-          sendMenu(conv, menu);
           return;
         }
       }
