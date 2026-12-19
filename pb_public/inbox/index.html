@@ -492,10 +492,22 @@
     this.value = '';
   });
 
+  // expand a leading /shortcut into the canned reply body
+  function expandCanned(text) {
+    if (text.charAt(0) !== '/') return text;
+    var m = text.match(/^\/(\S+)\s*([\s\S]*)$/);
+    if (!m) return text;
+    var key = m[1].toLowerCase();
+    var rest = m[2] || '';
+    var hit = canned.filter(function (c) { return String(c.shortcut || '').toLowerCase() === key; })[0];
+    if (!hit) return text;
+    return (hit.body || '') + (rest ? '\n' + rest : '');
+  }
+
   document.getElementById('replyForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var ta = document.getElementById('replyText');
-    var text = ta.value.trim();
+    var text = expandCanned(ta.value.trim());
     if (!text || !sel) return;
     var internal = document.getElementById('internalNote').checked;
     var sign = document.getElementById('signOn').checked;
