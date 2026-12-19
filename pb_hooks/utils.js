@@ -67,22 +67,26 @@ function messagesOf(convId) {
   );
   var out = [];
   for (var i = 0; i < rows.length; i++) {
-    out.push({
+    var m = {
       id: rows[i].id,
       role: rows[i].getString("role"),
       body: rows[i].getString("body"),
       created: rows[i].getString("created"),
-    });
+    };
+    var opts = readJSONField(rows[i], "options", null);
+    if (opts && opts.length) m.options = opts;
+    out.push(m);
   }
   return out;
 }
 
-function addMessage(conv, role, body) {
+function addMessage(conv, role, body, options) {
   var col = $app.findCollectionByNameOrId("chat_messages");
   var rec = new Record(col);
   rec.set("conversation", conv.id);
   rec.set("role", role);
   rec.set("body", body);
+  if (options && options.length) rec.set("options", JSON.stringify(options));
   $app.save(rec);
 
   var bump = 0;
@@ -199,6 +203,82 @@ function notifyWebhook(site, payload) {
   }
 }
 
+// ── menus (ChatKit-style) ──────────────────────────────────────────────────
+// chat_sites.menu = { prompt, home_keywords:[], handoff_message,
+//                     items:[{ key, label, reply, tag, handoff, submenu:[...] }] }
+
+function getMenu(site) {
+  var m = readJSONField(site, "menu", null);
+  if (!m || !m.items || !m.items.length) return null;
+  return m;
+}
+
+function nodeItems(node) {
+  if (!node) return [];
+  return node.items || node.submenu || [];
+}
+
+function menuOptions(items) {
+  var out = [];
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i] || {};
+    var label = String(it.label || it.key || ("Opción " + (i + 1)));
+    out.push({ key: String(it.key || (i + 1)), label: (i + 1) + ". " + label });
+  }
+  return out;
+}
+
+function sendMenu(conv, node) {
+  var items = nodeItems(node);
+  if (!items.length) return false;
+  var prompt = node.prompt || "Elegí una opción:";
+  addMessage(conv, "bot", prompt, menuOptions(items));
+  return true;
+}
+
+function findMenuItem(node, key) {
+  var items = nodeItems(node);
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i] || {};
+    if (String(it.key != null ? it.key : i + 1) === String(key)) return it;
+    if (it.submenu && it.submenu.length) {
+      var deep = findMenuItem({ items: it.submenu }, key);
+      if (deep) return deep;
+    }
+  }
+  return null;
+}
+
+function lastMenuOptions(convId) {
+  var rows = $app.findRecordsByFilter(
+    "chat_messages",
+    "conversation = {:c} && role = 'bot'",
+    "-created",
+    30,
+    0,
+    { c: convId }
+  );
+  for (var i = 0; i < rows.length; i++) {
+    var o = readJSONField(rows[i], "options", null);
+    if (o && o.length) return o;
+  }
+  return null;
+}
+
+function matchMenuItem(text, items) {
+  var l = String(text || "").toLowerCase().trim();
+  if (!l) return null;
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i] || {};
+    var key = String(it.key != null ? it.key : "").toLowerCase();
+    var lab = String(it.label || "").toLowerCase();
+    var n = String(i + 1);
+    if (l === key || l === lab || l === n) return it;
+    if (l === n + ". " + lab || l === n + ". " + key) return it;
+  }
+  return null;
+}
+
 /**
  * The backend automations, run after every visitor message while the
  * conversation is still on the bot:
@@ -208,6 +288,49 @@ function notifyWebhook(site, payload) {
  */
 function runAutomations(site, visitor, conv, text) {
   var lower = text.toLowerCase();
+
+  // 0. menus: home keyword, or pick of the last menu's options
+  var menu = getMenu(site);
+  if (menu) {
+    var ltrim = String(text || "").toLowerCase().trim();
+    var homeK = menu.home_keywords || ["menu", "menú", "inicio"];
+    for (var hk = 0; hk < homeK.length; hk++) {
+      if (ltrim === String(homeK[hk]).toLowerCase()) {
+        sendMenu(conv, menu);
+        addTag(conv, "menu");
+        return;
+      }
+    }
+    var opts = lastMenuOptions(conv.id);
+    if (opts) {
+      var curItems = [];
+      for (var oi = 0; oi < opts.length; oi++) {
+        var found = findMenuItem(menu, opts[oi].key);
+        if (found) curItems.push(found);
+      }
+      var hit = matchMenuItem(text, curItems);
+      if (hit) {
+        if (hit.tag) addTag(conv, hit.tag);
+        if (hit.handoff) {
+          addMessage(conv, "bot", hit.reply || menu.handoff_message || "Te paso con una persona del equipo.");
+          conv.set("bot", false);
+          $app.save(conv);
+          addTag(conv, "handoff");
+          return;
+        }
+        if (hit.submenu && hit.submenu.length) {
+          addMessage(conv, "bot", hit.reply || hit.label || "Elegí una opción:");
+          sendMenu(conv, { prompt: hit.submenu_prompt || "Elegí una opción:", items: hit.submenu });
+          return;
+        }
+        if (hit.reply) {
+          addMessage(conv, "bot", hit.reply);
+          sendMenu(conv, menu);
+          return;
+        }
+      }
+    }
+  }
 
   // 1. business hours
   if (!withinHours(site)) {
@@ -285,4 +408,8 @@ module.exports = {
   runAutomations: runAutomations,
   readJSONField: readJSONField,
   siteNow: siteNow,
+  getMenu: getMenu,
+  sendMenu: sendMenu,
+  nodeItems: nodeItems,
+  menuOptions: menuOptions,
 };

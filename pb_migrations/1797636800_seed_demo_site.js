@@ -48,6 +48,40 @@ migrate((app) => {
   ]);
   rec.set("bot_enabled", true);
   rec.set("enabled", true);
+  rec.set("menu", {
+      "prompt": "¿Qué necesitás? Elegí una opción:",
+      "home_keywords": [
+          "menu",
+          "menú",
+          "inicio"
+      ],
+      "handoff_message": "Te paso con una persona del equipo — en breve te respondemos por acá.",
+      "items": [
+          {
+              "key": "cotizar",
+              "label": "Cotizar un repuesto",
+              "reply": "¡Con gusto! Mandanos marca, modelo y año de tu carro y qué repuesto necesitás.",
+              "tag": "pricing"
+          },
+          {
+              "key": "horario",
+              "label": "Horario y ubicación",
+              "reply": "Atendemos de lunes a viernes de 8:00 a 18:00 y sábados de 8:00 a 13:00.",
+              "tag": "hours"
+          },
+          {
+              "key": "envios",
+              "label": "Envíos y entregas",
+              "reply": "Entregamos en San Salvador en 24–48 h y enviamos a todo el país.",
+              "tag": "shipping"
+          },
+          {
+              "key": "humano",
+              "label": "Hablar con una persona",
+              "handoff": true
+          }
+      ]
+  });
 
   app.save(rec);
 }, (app) => {

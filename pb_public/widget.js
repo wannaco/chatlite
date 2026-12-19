@@ -89,7 +89,10 @@
     '.cl-send{border:0;border-radius:10px;background:var(--cl-accent,#0099e5);color:#fff;font-weight:600;padding:0 14px;cursor:pointer}',
     '.cl-send[disabled]{opacity:.5;cursor:default}',
     '.cl-wa{font-size:12.5px;text-align:center;text-decoration:none;color:var(--cl-accent,#0099e5);font-weight:600}',
-    '.cl-note{font-size:11px;color:#8b98a5;text-align:center}'
+    '.cl-note{font-size:11px;color:#8b98a5;text-align:center}',
+    '.cl-opts{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:2px 0 6px}',
+    '.cl-opt{background:#fff;border:1px solid var(--cl-accent,#0099e5);color:var(--cl-accent,#0099e5);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;text-align:left}',
+    '.cl-opt:hover{background:var(--cl-accent,#0099e5);color:#fff}'
   ].join('');
   var style = document.createElement('style');
   style.textContent = css;
@@ -162,10 +165,22 @@
 
   function renderMessages() {
     var html = '';
+    var lastOpt = -1;
+    for (var li = 0; li < state.messages.length; li++) {
+      if (state.messages[li].options && state.messages[li].options.length) lastOpt = li;
+    }
     for (var i = 0; i < state.messages.length; i++) {
       var m = state.messages[i];
       var role = m.role === 'visitor' ? 'visitor' : (m.role === 'agent' ? 'agent' : 'bot');
       html += '<div class="cl-msg cl-' + role + '">' + escapeHtml(m.body) + '</div>';
+      if (i === lastOpt && m.options && m.options.length) {
+        html += '<div class="cl-opts">';
+        for (var j = 0; j < m.options.length; j++) {
+          var o = m.options[j];
+          html += '<button type="button" class="cl-opt" data-send="' + escapeHtml(o.label) + '">' + escapeHtml(o.label) + '</button>';
+        }
+        html += '</div>';
+      }
     }
     body.innerHTML = html;
     body.scrollTop = body.scrollHeight;
@@ -238,12 +253,10 @@
   btn.addEventListener('click', function () { state.open ? close() : open(); });
   root.querySelector('.cl-close').addEventListener('click', close);
 
-  form.addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    var text = input.value.trim();
+  function sendText(text) {
+    text = String(text || '').trim();
     if (!text || state.sending || !state.token) return;
     state.sending = true; sendBtn.disabled = true;
-    input.value = '';
     // optimistic
     state.messages.push({ id: 'tmp-' + Date.now(), role: 'visitor', body: text });
     renderMessages();
@@ -253,6 +266,21 @@
         if (res.ok && res.json.messages) { state.messages = res.json.messages; renderMessages(); }
       })
       .catch(function () { state.sending = false; sendBtn.disabled = false; });
+  }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var text = input.value.trim();
+    if (!text || state.sending || !state.token) return;
+    input.value = '';
+    sendText(text);
+  });
+
+  // menu option buttons
+  body.addEventListener('click', function (ev) {
+    var el = ev.target && ev.target.closest ? ev.target.closest('.cl-opt') : null;
+    if (!el) return;
+    sendText(el.getAttribute('data-send'));
   });
 
   // Returning visitor who already has a token: fetch the site config quietly so

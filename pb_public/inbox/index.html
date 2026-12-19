@@ -210,6 +210,7 @@
       aBotOn: 'Bot activo', aSiteOn: 'Sitio activo', aHours: 'Horario de atención', aRules: 'Reglas de palabras clave',
       aAddRule: '+ Agregar regla', aKw: 'palabras clave, separadas por coma', aReply: 'respuesta del bot', aTag: 'etiqueta (pricing…)',
       aRemove: 'Quitar', aLang: 'Idioma del widget', and: 'a', noSite: 'No hay sitio configurado',
+      aMenu: 'Menú (botones)', aMenuPrompt: 'Pregunta del menú', aAddMenu: '+ Agregar opción', aMenuLabel: 'Texto del botón', aMenuHandoff: 'Pasar a humano',
       loadErr: 'No se pudo cargar: ', d0: 'Domingo', d1: 'Lunes', d2: 'Martes', d3: 'Miércoles', d4: 'Jueves', d5: 'Viernes', d6: 'Sábado'
     },
     en: {
@@ -227,6 +228,7 @@
       aBotOn: 'Bot enabled', aSiteOn: 'Site enabled', aHours: 'Business hours', aRules: 'Keyword rules',
       aAddRule: '+ Add rule', aKw: 'keywords, comma separated', aReply: 'bot reply', aTag: 'tag (pricing…)',
       aRemove: 'Remove', aLang: 'Widget language', and: 'to', noSite: 'No site configured',
+      aMenu: 'Menu (buttons)', aMenuPrompt: 'Menu prompt', aAddMenu: '+ Add option', aMenuLabel: 'Button label', aMenuHandoff: 'Hand off to human',
       loadErr: 'Could not load: ', d0: 'Sunday', d1: 'Monday', d2: 'Tuesday', d3: 'Wednesday', d4: 'Thursday', d5: 'Friday', d6: 'Saturday'
     }
   };
@@ -501,12 +503,27 @@
     return '<label class="fld">' + label + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(val == null ? '' : val) + '"></label>';
   }
 
+  function menuItemEl(it) {
+    var div = document.createElement('div');
+    div.className = 'rule';
+    div.innerHTML =
+      '<input class="m_label" placeholder="' + t2('aMenuLabel') + '" value="' + esc(it.label || '') + '">' +
+      '<textarea class="m_reply" placeholder="' + t2('aReply') + '">' + esc(it.reply || '') + '</textarea>' +
+      '<div style="display:flex;gap:8px;align-items:center"><input class="m_tag" placeholder="' + t2('aTag') + '" value="' + esc(it.tag || '') + '">' +
+      '<label class="chk"><input type="checkbox" class="m_handoff"' + (it.handoff ? ' checked' : '') + '> ' + t2('aMenuHandoff') + '</label>' +
+      '<button type="button" class="logout m_del">' + t2('aRemove') + '</button></div>';
+    div.querySelector('.m_del').addEventListener('click', function () { div.remove(); });
+    return div;
+  }
+
   function renderAutom() {
     var s = automSite;
     var hours = s.hours || {};
     var rules = s.rules || [];
     if (typeof rules === 'string') { try { rules = JSON.parse(rules); } catch (e) { rules = []; } }
     if (typeof hours === 'string') { try { hours = JSON.parse(hours); } catch (e) { hours = {}; } }
+    var menu = s.menu || {};
+    if (typeof menu === 'string') { try { menu = JSON.parse(menu); } catch (e) { menu = {}; } }
     var h = '';
     h += '<div class="sec"><h4>' + t2('aMsgs') + '</h4>' +
       fld(t2('aName'), 'f_name', s.name) +
@@ -532,12 +549,19 @@
         '<span>' + t2('and') + '</span><input type="time" class="h_to" value="' + (rng ? esc(rng[1]) : '18:00') + '"></div>';
     }
     h += '</div>';
+    h += '<div class="sec"><h4>' + t2('aMenu') + '</h4>' +
+      fld(t2('aMenuPrompt'), 'f_menu_prompt', menu.prompt || '') +
+      '<div id="menuList"></div>' +
+      '<button type="button" class="logout" id="addMenuItem">' + t2('aAddMenu') + '</button></div>';
     h += '<div class="sec"><h4>' + t2('aRules') + '</h4><div id="rulesList"></div>' +
       '<button type="button" class="logout" id="addRule">' + t2('aAddRule') + '</button></div>';
     document.getElementById('automBody').innerHTML = h;
     var rl = document.getElementById('rulesList');
     (rules || []).forEach(function (r) { rl.appendChild(ruleEl(r)); });
     document.getElementById('addRule').addEventListener('click', function () { rl.appendChild(ruleEl({ match: [], reply: '', tag: '' })); });
+    var ml = document.getElementById('menuList');
+    (menu.items || []).forEach(function (it) { ml.appendChild(menuItemEl(it)); });
+    document.getElementById('addMenuItem').addEventListener('click', function () { ml.appendChild(menuItemEl({ label: '', reply: '', tag: '', handoff: false })); });
     document.getElementById('automMsg').textContent = '';
   }
 
@@ -565,7 +589,19 @@
       var tag = div.querySelector('.r_tag').value.trim();
       if (keys.length && reply) rules.push({ match: keys, reply: reply, tag: tag });
     });
+    var menuItems = [];
+    Array.prototype.forEach.call(document.querySelectorAll('#menuList .rule'), function (div) {
+      var label = div.querySelector('.m_label').value.trim();
+      var reply = div.querySelector('.m_reply').value.trim();
+      var tag = div.querySelector('.m_tag').value.trim();
+      var handoff = div.querySelector('.m_handoff').checked;
+      if (!label || (!reply && !handoff)) return;
+      var key = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || ('op' + (menuItems.length + 1));
+      menuItems.push({ key: key, label: label, reply: reply, tag: tag, handoff: handoff });
+    });
+    var menuBody = menuItems.length ? { prompt: gv('f_menu_prompt') || 'Elegí una opción:', items: menuItems, home_keywords: ['menu', 'menú', 'inicio'] } : null;
     var body = {
+      menu: menuBody,
       lang: (document.getElementById('f_lang') || {}).value || 'es',
       name: gv('f_name'),
       greeting: gv('f_greeting'),

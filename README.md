@@ -102,6 +102,35 @@ Everything above is data on the site's `chat_sites` record, not code. Two ways t
   the keyword rules (add / remove / edit) — and saves with `Guardado ✓` / `Saved ✓`.
 - **Or** PocketBase admin → `/_/` → `chat_sites` → record → edit `hours` / `rules` JSON by hand.
 
+## Menus (buttons)
+
+Optional. A ChatKit-style menu shown as tappable buttons in the widget — no WhatsApp API, plain
+website chat.
+
+`chat_sites.menu`:
+
+```json
+{
+  "prompt": "¿Qué necesitás? Elegí una opción:",
+  "home_keywords": ["menu", "menú", "inicio"],
+  "handoff_message": "Te paso con una persona del equipo…",
+  "items": [
+    { "key": "cotizar", "label": "Cotizar un repuesto", "reply": "…", "tag": "pricing" },
+    { "key": "humano",  "label": "Hablar con una persona", "handoff": true },
+    { "key": "mas",    "label": "Más opciones", "submenu": [ … ] }
+  ]
+}
+```
+
+- A fresh conversation sends the greeting and then the menu prompt, with the options attached to the
+  message (`chat_messages.options`) — the widget renders them as numbered buttons.
+- Tapping a button posts its label as a normal visitor message; typing `1`, `2`, … or the label/key
+  works too. `submenu` opens a child menu; `handoff: true` replies `handoff_message` and flips `bot` off
+  (a human takes over); a normal reply re-sends the main menu.
+- `home_keywords` re-open the menu; the existing keyword `rules` still fire when no menu item matches.
+- Edit it in the inbox **⚙ Automatizaciones → Menú (botones)** (option label, reply, tag, hand-off)
+  or as raw JSON in PocketBase admin.
+
 ## Languages (EN / ES)
 
 - **Widget:** follows the site's `lang` field (`es` default, or `en`). Also overridable per embed with

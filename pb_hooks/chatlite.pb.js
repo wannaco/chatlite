@@ -43,6 +43,8 @@ routerAdd("POST", "/api/chat/session", (e) => {
 
     var greeting = site.getString("greeting");
     if (greeting) h.addMessage(conv, "bot", greeting);
+    var menu = h.getMenu(site);
+    if (menu) h.sendMenu(conv, menu);
   }
 
   visitor.set("last_seen", new Date().toISOString());
