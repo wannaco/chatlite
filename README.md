@@ -14,52 +14,48 @@ One container. PocketBase (SQLite) inside. ~40–80 MB RAM instead of Chatwoot's
 
 ---
 
-## Install (3 steps, ~2 minutes)
+## Install (one line, ~2 minutes)
 
-**You need:** a Linux server with Docker (any small VPS works — 1 CPU / 512 MB RAM is plenty), and
-`docker compose` (comes with Docker Desktop and Docker Engine on modern distros).
+**You need:** a Linux server with Docker (any small VPS works — 1 CPU / 512 MB RAM is plenty) and the
+`docker compose` plugin (comes with Docker Engine on modern distros and Docker Desktop).
 
-### 1. Get the files
+### Option A — one line
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/wannaco/chatlite/main/install.sh | bash
+```
+
+The script creates `~/chatlite` (compose file + `.env`), asks for your **admin email**, generates a strong
+password, pulls the image, starts ChatLite, and prints the addresses and your login.
+
+### Option B — from a clone
 
 ```bash
 git clone https://github.com/wannaco/chatlite.git
 cd chatlite
+./install.sh          # same installer, files are already there
 ```
 
-*(No git? Download `docker-compose.yml` and `.env.example` from this repo into a folder and rename
-`.env.example` → `.env`, skip to step 3.)*
-
-### 2. Run the installer
+### Option C — plain `docker run` (no compose)
 
 ```bash
-./install.sh
+docker run -d --name chatlite --restart unless-stopped \
+  -p 8090:8090 -v chatlite-data:/data \
+  -e PB_ADMIN_EMAIL=you@example.com \
+  -e PB_ADMIN_PASSWORD=choose-a-long-password \
+  ghcr.io/wannaco/chatlite:latest
 ```
 
-It asks for your **admin email**, generates a strong password, writes `.env`, pulls the image and starts
-ChatLite. When it's done it prints the addresses and your login.
+The image is **`ghcr.io/wannaco/chatlite:latest`** (GitHub Container Registry, public, amd64 + arm64),
+built by GitHub Actions on every push to `main`.
 
-<details>
-<summary>Prefer to do it by hand? (same thing, 3 commands)</summary>
-
-```bash
-cp .env.example .env       # edit: CHATLITE_ADMIN_EMAIL and CHATLITE_ADMIN_PASSWORD
-docker compose up -d
-```
-</details>
-
-### 3. Open the inbox
+### Open the inbox
 
 ```
 http://<your-server-ip>:8090/inbox/
 ```
 
 Log in with the email/password from the installer. That's it — ChatLite is running.
-
-```
-Agent inbox   http://<server>:8090/inbox/
-Admin panel   http://<server>:8090/_/      (PocketBase — power-user settings)
-Public demo   http://<server>:8090/demo/   (a sample store with the widget)
-```
 
 ---
 
