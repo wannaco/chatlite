@@ -133,6 +133,7 @@
     <div class="side-head">
       <div><b data-i18n="conversations">Conversaciones</b><small id="siteLabel">ChatLite</small><span class="status" id="conn"><i></i><span id="connText" data-i18n="connecting">conectando…</span></span></div>
       <div style="display:flex;gap:6px">
+        <button class="logout" id="notifBtn" title="Desktop notifications">🔕</button>
         <button class="logout" id="langBtn" title="ES / EN">ES</button>
         <button class="logout" id="openAutom" data-i18n-title="automations" title="Automatizaciones">⚙</button>
         <button class="logout" id="logout" data-i18n="logout">Salir</button>
@@ -440,6 +441,51 @@
     document.getElementById('connText').textContent = text;
   }
 
+  // ── desktop notifications (Notification API, works while the inbox tab is open) ──
+  var NOTIF_KEY = 'chatlite_notif';
+  var lastNotified = '';
+  function notifSupported() { return typeof Notification !== 'undefined'; }
+  function notifEnabled() {
+    return notifSupported() && Notification.permission === 'granted' && localStorage.getItem(NOTIF_KEY) !== 'off';
+  }
+  function updateNotifBtn() {
+    var b = document.getElementById('notifBtn');
+    if (!b) return;
+    if (!notifSupported()) { b.style.display = 'none'; return; }
+    var granted = Notification.permission === 'granted';
+    var on = granted && localStorage.getItem(NOTIF_KEY) !== 'off';
+    b.textContent = on ? '🔔' : '🔕';
+    b.title = granted ? (on ? 'Notificaciones activas' : 'Notificaciones desactivadas') : 'Activar notificaciones de escritorio';
+  }
+  document.getElementById('notifBtn').addEventListener('click', function () {
+    if (!notifSupported()) return;
+    if (Notification.permission === 'granted') {
+      localStorage.setItem(NOTIF_KEY, localStorage.getItem(NOTIF_KEY) === 'off' ? 'on' : 'off');
+      updateNotifBtn();
+      return;
+    }
+    try { Notification.requestPermission().then(function () { updateNotifBtn(); }); } catch (e) {}
+  });
+  function notifyNewMessage(rec) {
+    if (!rec || rec.role !== 'visitor' || !rec.id) return;
+    if (rec.id === lastNotified) return;
+    lastNotified = rec.id;
+    if (!notifEnabled()) return;
+    if (!document.hidden && sel && sel.id === rec.conversation) return;
+    try {
+      var n = new Notification('ChatLite - nuevo mensaje', {
+        body: String(rec.body || '').slice(0, 140),
+        tag: rec.conversation || 'chatlite',
+      });
+      n.onclick = function () {
+        window.focus();
+        if (rec.conversation) selectConv(rec.conversation);
+        n.close();
+      };
+    } catch (e) {}
+  }
+  updateNotifBtn();
+
   // ── realtime (PB SSE: connect, then register subscriptions with the token) ──
   function connectRealtime() {
     if (es) { try { es.close(); } catch (e) {} es = null; }
@@ -455,6 +501,7 @@
     });
     es.addEventListener('chat_messages', function (ev) {
       var d = JSON.parse(ev.data || '{}');
+      if (d.action === 'create' && d.record) notifyNewMessage(d.record);
       if (d.action === 'create' || d.action === 'update') {
         if (sel && d.record && d.record.conversation === sel.id) loadMessages();
         loadConversations();

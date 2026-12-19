@@ -133,6 +133,15 @@ website chat.
 - Edit it in the inbox **⚙ Automatizaciones → Menú (botones)** (option label, reply, tag, hand-off)
   or as raw JSON in PocketBase admin.
 
+## Notifications
+
+- **Inbox desktop notifications** — click the 🔔 in the inbox header (next to ES/EN): the browser asks for
+  permission (Notification API, HTTPS/localhost only) and from then on every new visitor message raises a
+  system notification (click it to jump to that conversation). It works while the inbox tab is open; there
+  is no service worker/Web Push, so a closed tab means no notifications from the browser.
+- **Phone / off-machine** — use the `notify_webhook` (see Automations above): **ntfy** (`https://ntfy.sh/<topic>`
+  + the ntfy app), Google Chat, Slack, Discord, or n8n → any push channel.
+
 ## Languages (EN / ES)
 
 - **Widget:** follows the site's `lang` field (`es` default, or `en`). Also overridable per embed with
