@@ -109,11 +109,33 @@ Everything above is data on the site's `chat_sites` record, not code. Two ways t
 - **Inbox:** the **ES / EN** button (sidebar and login card) switches the whole UI; the choice is stored
   in `localStorage`. Built-in EN starting point with `setup.py` / the seed migration (`mayorga-demo`, ES).
 
-## Widget
+## Add the widget to any website
 
-```html
-<script src="https://chat.example.com/widget.js" data-site="SITE_KEY" defer></script>
-```
+1. **Create the site** — PocketBase admin → `/_/` → `chat_sites` → **New record** with a `site_key`
+   (e.g. `my-shop`), `name`, `greeting`, `lang` (`es`/`en`), `accent`, `hours`, `rules`, `whatsapp`,
+   `bot_enabled: true`, `enabled: true`. `site_key` is the only identifier the embed needs (it is not a
+   secret — visitors only get the public info through the widget's session route).
+2. **Paste one line** before `</body>` on the site:
+
+   ```html
+   <script src="https://chatlite.pve.thinkcloud.dev/widget.js" data-site="SITE_KEY" defer></script>
+   ```
+
+3. Done — the bubble appears bottom-right, visitors get the greeting, the automations run, and the
+   conversation shows up in `/inbox.html` in real time.
+
+Attributes (all optional except `data-site`):
+
+| Attribute | Default | Meaning |
+|---|---|---|
+| `data-site` | — (required) | `site_key` of the `chat_sites` record |
+| `data-lang` | the record's `lang` (`es`) | `es` or `en` widget strings |
+| `data-position` | `right` | `right` or `left` corner |
+| `data-api` | the script's own origin | ChatLite server base (needed only if you host `widget.js` elsewhere) |
+
+It works from **any origin** — PocketBase answers `Access-Control-Allow-Origin: *`, so a page on a
+third-party domain can load `widget.js` and talk to `/api/chat/*` directly (verified from an unrelated
+page: widget injected, greeting sent, bot replied).
 
 Vanilla JS, ~13 KB uncompressed, no dependencies; injects its own styles, uses the site's `accent` colour,
 keeps the visitor token in `localStorage`, renders bot/agent/visitor bubbles, and shows a
