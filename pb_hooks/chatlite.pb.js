@@ -118,7 +118,7 @@ routerAdd("GET", "/api/chat/messages", (e) => {
   return e.json(200, { messages: conv ? h.messagesOf(conv.id) : [] });
 });
 
-// ── POST /api/chat/agent-reply (superuser) ─────────────────────────────────
+// ── POST /api/chat/agent-reply (agent or superuser) ────────────────────────
 
 routerAdd("POST", "/api/chat/agent-reply", (e) => {
   var h = require(__hooks + "/utils.js");
@@ -132,10 +132,34 @@ routerAdd("POST", "/api/chat/agent-reply", (e) => {
   var text = toString(body.text || "").trim();
   if (!text) return e.json(400, { error: "empty_message" });
 
-  conv.set("bot", false); // a human took over
-  conv.set("agent", toString(body.agent || "agent"));
-  $app.save(conv);
-  h.addMessage(conv, "agent", text);
+  var agentName = toString(body.agent || "");
+  var signature = toString(body.signature || "");
+  var agentId = "";
+  try {
+    if (e.auth) {
+      agentId = e.auth.id;
+      if (!agentName) agentName = toString(e.auth.getString("name") || e.auth.getString("email") || "");
+      if (!signature) signature = toString(e.auth.getString("signature") || "");
+    }
+  } catch (err) {}
+  if (!agentName) agentName = "agent";
 
-  return e.json(200, { messages: h.messagesOf(conv.id) });
-}, $apis.requireSuperuserAuth());
+  var internal = body.internal === true || toString(body.internal) === "true" || toString(body.internal) === "1";
+
+  if (internal) {
+    // internal note: invisible to the visitor, does not change the bot state
+    h.addMessage(conv, "note", text);
+    return e.json(200, { messages: h.messagesOf(conv.id, true) });
+  }
+
+  conv.set("bot", false); // a human took over
+  conv.set("agent", agentName);
+  if (!conv.getString("assignee") && agentId) conv.set("assignee", agentId);
+  $app.save(conv);
+
+  var out = text;
+  if (signature && toString(body.sign) !== "false") out = text + "\n\n" + signature;
+  h.addMessage(conv, "agent", out);
+
+  return e.json(200, { messages: h.messagesOf(conv.id, true) });
+}, $apis.requireAuth());

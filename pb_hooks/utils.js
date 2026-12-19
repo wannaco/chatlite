@@ -56,7 +56,7 @@ function latestConversation(visitorId) {
   return rows.length ? rows[0] : null;
 }
 
-function messagesOf(convId) {
+function messagesOf(convId, includeInternal) {
   var rows = $app.findRecordsByFilter(
     "chat_messages",
     "conversation = {:c}",
@@ -67,9 +67,11 @@ function messagesOf(convId) {
   );
   var out = [];
   for (var i = 0; i < rows.length; i++) {
+    var role = rows[i].getString("role");
+    if (!includeInternal && role === "note") continue;
     var m = {
       id: rows[i].id,
-      role: rows[i].getString("role"),
+      role: role,
       body: rows[i].getString("body"),
       created: rows[i].getString("created"),
     };

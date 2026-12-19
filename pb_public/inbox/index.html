@@ -50,6 +50,11 @@
   .tag.lead { color:var(--good); border-color:rgba(63,185,80,.4); }
   .tag.after-hours { color:var(--warn); border-color:rgba(210,153,34,.4); }
   .unread { background:var(--bad); color:#fff; border-radius:999px; font-size:11px; font-weight:700; padding:1px 7px; }
+  .filters select { flex:1; min-width:0; background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:7px; padding:5px 6px; font-size:12px; outline:none; }
+  .thread-head select { background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:7px; padding:4px 6px; font-size:12px; outline:none; max-width:170px; }
+  .reply-bar { display:flex; gap:12px; align-items:center; padding:8px 16px 0; background:var(--panel); font-size:12px; flex-wrap:wrap; }
+  .reply-bar select { background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:7px; padding:4px 6px; font-size:12px; outline:none; max-width:220px; }
+  .bubble.note { align-self:flex-end; background:rgba(210,153,34,.12); border:1px dashed rgba(210,153,34,.6); border-bottom-right-radius:4px; color:var(--warn); }
 
   main { display:flex; flex-direction:column; min-width:0; min-height:0; }
   .empty { flex:1; display:flex; align-items:center; justify-content:center; color:var(--dim); }
@@ -143,6 +148,14 @@
       <button data-f="open" class="on" data-i18n="fOpen">Abiertas</button>
       <button data-f="all" data-i18n="fAll">Todas</button>
     </div>
+    <div class="filters" id="filters2">
+      <select id="siteFilter"><option value="all">Todos los sitios</option></select>
+      <select id="assignFilter">
+        <option value="all">Todos</option>
+        <option value="mine">Míos</option>
+        <option value="unassigned">Sin asignar</option>
+      </select>
+    </div>
     <div id="list"></div>
   </aside>
 
@@ -154,10 +167,16 @@
         <span class="name" id="tName">—</span>
         <span class="sub" id="tSub"></span>
         <span class="spacer"></span>
+        <select id="assignSel" title="Asignar"></select>
         <button id="takeBot" data-i18n-title="takeBotTitle" title="Devolver la conversación al bot" data-i18n="botToggle">Bot on/off</button>
         <button id="closeConv" data-i18n="close">Cerrar</button>
       </div>
       <div id="thread"></div>
+      <div class="reply-bar">
+        <label class="chk"><input type="checkbox" id="internalNote"> <span data-i18n="internalNote">Nota interna</span></label>
+        <label class="chk"><input type="checkbox" id="signOn" checked> <span data-i18n="signOn">Firma</span></label>
+        <select id="cannedSel"><option value="">Plantillas…</option></select>
+      </div>
       <form class="reply" id="replyForm">
         <textarea id="replyText" placeholder="Escribí la respuesta como agente…" data-i18n-placeholder="replyPh"></textarea>
         <button type="submit" data-i18n="send">Enviar</button>
@@ -212,6 +231,7 @@
       aAddRule: '+ Agregar regla', aKw: 'palabras clave, separadas por coma', aReply: 'respuesta del bot', aTag: 'etiqueta (pricing…)',
       aRemove: 'Quitar', aLang: 'Idioma del widget', and: 'a', noSite: 'No hay sitio configurado',
       aMenu: 'Menú (botones)', aMenuPrompt: 'Pregunta del menú', aAddMenu: '+ Agregar opción', aMenuLabel: 'Texto del botón', aMenuHandoff: 'Pasar a humano',
+      internalNote: 'Nota interna', signOn: 'Firma', noteLabel: 'Nota interna', allSites: 'Todos los sitios', cannedPh: 'Plantillas…', aCanned: 'Respuestas rápidas', aAddCanned: '+ Agregar respuesta', aCannedBody: 'Texto de la respuesta', aCannedShortcut: 'Atajo (precio…)', aSignature: 'Mi firma',
       loadErr: 'No se pudo cargar: ', d0: 'Domingo', d1: 'Lunes', d2: 'Martes', d3: 'Miércoles', d4: 'Jueves', d5: 'Viernes', d6: 'Sábado'
     },
     en: {
@@ -230,6 +250,7 @@
       aAddRule: '+ Add rule', aKw: 'keywords, comma separated', aReply: 'bot reply', aTag: 'tag (pricing…)',
       aRemove: 'Remove', aLang: 'Widget language', and: 'to', noSite: 'No site configured',
       aMenu: 'Menu (buttons)', aMenuPrompt: 'Menu prompt', aAddMenu: '+ Add option', aMenuLabel: 'Button label', aMenuHandoff: 'Hand off to human',
+      internalNote: 'Internal note', signOn: 'Signature', noteLabel: 'Internal note', allSites: 'All sites', cannedPh: 'Canned replies…', aCanned: 'Canned replies', aAddCanned: '+ Add reply', aCannedBody: 'Reply text', aCannedShortcut: 'Shortcut (pricing…)', aSignature: 'My signature',
       loadErr: 'Could not load: ', d0: 'Sunday', d1: 'Monday', d2: 'Tuesday', d3: 'Wednesday', d4: 'Thursday', d5: 'Friday', d6: 'Saturday'
     }
   };
@@ -246,6 +267,8 @@
   var API = location.origin;
   var token = null, me = null;
   var conversations = [], visitors = {}, messages = [], sel = null, filter = 'open';
+  var agents = [], agentsById = {}, sitesList = [], canned = [];
+  var siteFilter = 'all', assignFilter = 'all';
   var es = null, clientId = null;
   var lastMsgId = '';
 
@@ -279,7 +302,7 @@
     var id = document.getElementById('email').value.trim();
     var pw = document.getElementById('pass').value;
     document.getElementById('loginErr').textContent = '';
-    api('POST', '/api/collections/_superusers/auth-with-password', { identity: id, password: pw })
+    doLogin(id, pw)
       .then(function (d) {
         token = d.token; me = d.record;
         try { localStorage.setItem(TOKEN_KEY, token); localStorage.setItem(TOKEN_KEY + '_me', JSON.stringify(me)); } catch (e) {}
@@ -287,6 +310,12 @@
       })
       .catch(function () { document.getElementById('loginErr').textContent = t2('badCreds'); });
   });
+  function doLogin(id, pw) {
+    return api('POST', '/api/collections/users/auth-with-password', { identity: id, password: pw })
+      .catch(function () {
+        return api('POST', '/api/collections/_superusers/auth-with-password', { identity: id, password: pw });
+      });
+  }
   // Optional local-only shortcut: /demo-config.js (gitignored) sets window.CHATLITE_DEMO.
   // Never commit credentials - the button only appears when that file provides them.
   if (window.CHATLITE_DEMO && window.CHATLITE_DEMO.email && window.CHATLITE_DEMO.password) {
@@ -305,6 +334,33 @@
   });
 
   // ── data ─────────────────────────────────────────────────────────────────
+  function loadMeta() {
+    api('GET', '/api/collections/users/records?perPage=200&sort=name')
+      .then(function (d) {
+        agents = d.items || [];
+        agentsById = {};
+        agents.forEach(function (a) { agentsById[a.id] = a; });
+        if (sel) renderThreadHead();
+      }).catch(function () {});
+    api('GET', '/api/collections/chat_sites/records?perPage=100')
+      .then(function (d) {
+        sitesList = d.items || [];
+        var sf = document.getElementById('siteFilter');
+        if (!sf) return;
+        sf.innerHTML = '<option value="all">' + esc(t2('allSites')) + '</option>' +
+          sitesList.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name || x.site_key) + '</option>'; }).join('');
+        sf.value = siteFilter;
+      }).catch(function () {});
+    api('GET', '/api/collections/chat_canned/records?perPage=200&sort=shortcut')
+      .then(function (d) {
+        canned = d.items || [];
+        var cs = document.getElementById('cannedSel');
+        if (!cs) return;
+        cs.innerHTML = '<option value="">' + esc(t2('cannedPh')) + '</option>' +
+          canned.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc((c.shortcut ? c.shortcut + ' - ' : '') + (c.title || c.body || '').slice(0, 40)) + '</option>'; }).join('');
+      }).catch(function () {});
+  }
+
   function loadConversations() {
     return api('GET', '/api/collections/chat_conversations/records?perPage=200&sort=-last_message_at')
       .then(function (d) { conversations = d.items || []; })
@@ -351,7 +407,13 @@
 
   // ── render ───────────────────────────────────────────────────────────────
   function renderList() {
-    var list = conversations.filter(function (c) { return filter === 'all' || c.status !== 'closed'; });
+    var list = conversations.filter(function (c) {
+      if (filter !== 'all' && c.status === 'closed') return false;
+      if (siteFilter !== 'all' && c.site !== siteFilter) return false;
+      if (assignFilter === 'mine' && (!me || c.assignee !== me.id)) return false;
+      if (assignFilter === 'unassigned' && c.assignee) return false;
+      return true;
+    });
     document.getElementById('list').innerHTML = list.map(function (c) {
       var v = visitors[c.visitor] || {};
       var who = v.name || v.phone || v.email || t2('visitor') + ' ' + c.visitor.slice(-5);
@@ -363,6 +425,7 @@
         '</div><div class="last">' + esc(c.last_message || '—') + '</div>' +
         '<div class="meta">' +
           (c.bot ? '<span class="tag bot">' + t2('botOn') + '</span>' : '<span class="tag">' + t2('human') + '</span>') +
+          (c.assignee && agentsById[c.assignee] ? '<span class="tag">' + esc(agentsById[c.assignee].name || agentsById[c.assignee].email) + '</span>' : '') +
           tags.map(function (t) { return '<span class="tag ' + esc(t) + '">' + esc(t) + '</span>'; }).join('') +
           (c.status === 'closed' ? '<span class="tag">' + t2('closed') + '</span>' : '') +
         '</div></div>';
@@ -380,13 +443,19 @@
     document.getElementById('tName').textContent = who;
     document.getElementById('tSub').textContent = bits.join('  ·  ');
     document.getElementById('takeBot').textContent = sel.bot ? t2('botActive') : t2('botOff');
+    var asel = document.getElementById('assignSel');
+    if (asel) {
+      asel.innerHTML = '<option value="">--</option>' +
+        agents.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name || a.email) + '</option>'; }).join('');
+      asel.value = sel.assignee || '';
+    }
   }
 
   function renderThread() {
     var el = document.getElementById('thread');
     var html = messages.map(function (m) {
-      var role = m.role === 'visitor' ? 'visitor' : (m.role === 'agent' ? 'agent' : 'bot');
-      var label = role === 'visitor' ? t2('visitor') : role === 'agent' ? (m.agent ? t2('agent') + ' · ' + m.agent : t2('agent')) : t2('bot');
+      var role = m.role === 'visitor' ? 'visitor' : (m.role === 'agent' ? 'agent' : (m.role === 'note' ? 'note' : 'bot'));
+      var label = role === 'visitor' ? t2('visitor') : role === 'agent' ? (m.agent ? t2('agent') + ' · ' + m.agent : t2('agent')) : (role === 'note' ? t2('noteLabel') : t2('bot'));
       return '<div class="bubble ' + role + '">' + esc(m.body) + '<span class="r">' + esc(label) + ' · ' + when(m.created) + '</span></div>';
     }).join('');
     el.innerHTML = html || '<div style="color:var(--dim)">Sin mensajes todavía.</div>';
@@ -404,16 +473,43 @@
     renderList();
   });
 
+  document.getElementById('siteFilter').addEventListener('change', function () { siteFilter = this.value; renderList(); });
+  document.getElementById('assignFilter').addEventListener('change', function () { assignFilter = this.value; renderList(); });
+  document.getElementById('assignSel').addEventListener('change', function () {
+    if (!sel) return;
+    api('PATCH', '/api/collections/chat_conversations/records/' + sel.id, { assignee: this.value })
+      .then(function (c) { Object.assign(sel, c); renderList(); });
+  });
+  document.getElementById('cannedSel').addEventListener('change', function () {
+    var cid = this.value;
+    if (!cid) return;
+    var c = canned.find(function (x) { return x.id === cid; });
+    if (c) {
+      var ta = document.getElementById('replyText');
+      ta.value = (ta.value ? ta.value + '\n' : '') + (c.body || '');
+      ta.focus();
+    }
+    this.value = '';
+  });
+
   document.getElementById('replyForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var ta = document.getElementById('replyText');
     var text = ta.value.trim();
     if (!text || !sel) return;
+    var internal = document.getElementById('internalNote').checked;
+    var sign = document.getElementById('signOn').checked;
     ta.value = '';
-    api('POST', '/api/chat/agent-reply', { conversation: sel.id, text: text, agent: (me && me.email ? me.email.split('@')[0] : 'agent') })
+    api('POST', '/api/chat/agent-reply', {
+      conversation: sel.id, text: text,
+      agent: (me && (me.name || me.email)) || 'agent',
+      internal: internal, sign: sign,
+      signature: (me && me.signature) || ''
+    })
       .then(function (d) {
         messages = d.messages || messages;
-        sel.bot = false;
+        if (!internal) sel.bot = false;
+        document.getElementById('internalNote').checked = false;
         renderThread(); renderThreadHead(); renderList();
       })
       .catch(function (e) { alert(t2('sendErr') + JSON.stringify(e.data || e)); });
@@ -519,6 +615,7 @@
 
   function boot() {
     document.getElementById('login').style.display = 'none';
+    loadMeta();
     document.getElementById('app').classList.add('on');
     if (me && me.email) document.getElementById('siteLabel').textContent = me.email;
     loadConversations().then(function () {
@@ -563,6 +660,20 @@
     return div;
   }
 
+  var automCanned = [];
+  function cannedRowEl(c) {
+    var div = document.createElement('div');
+    div.className = 'rule';
+    div.setAttribute('data-id', c.id || '');
+    div.innerHTML =
+      '<input class="c_shortcut" placeholder="' + t2('aCannedShortcut') + '" value="' + esc(c.shortcut || '') + '">' +
+      '<input class="c_title" placeholder="' + t2('aMenuLabel') + '" value="' + esc(c.title || '') + '">' +
+      '<textarea class="c_body" placeholder="' + t2('aCannedBody') + '">' + esc(c.body || '') + '</textarea>' +
+      '<div style="display:flex;gap:8px"><button type="button" class="logout c_del">' + t2('aRemove') + '</button></div>';
+    div.querySelector('.c_del').addEventListener('click', function () { div.remove(); });
+    return div;
+  }
+
   function renderAutom() {
     var s = automSite;
     var hours = s.hours || {};
@@ -600,6 +711,11 @@
       fld(t2('aMenuPrompt'), 'f_menu_prompt', menu.prompt || '') +
       '<div id="menuList"></div>' +
       '<button type="button" class="logout" id="addMenuItem">' + t2('aAddMenu') + '</button></div>';
+    h += '<div class="sec"><h4>' + t2('aCanned') + '</h4><div id="cannedList"></div>' +
+      '<button type="button" class="logout" id="addCanned">' + t2('aAddCanned') + '</button></div>';
+    if (me && me.collectionName === 'users') {
+      h += '<div class="sec"><h4>' + t2('aSignature') + '</h4>' + fld(t2('aSignature'), 'f_my_signature', me.signature || '') + '</div>';
+    }
     h += '<div class="sec"><h4>' + t2('aRules') + '</h4><div id="rulesList"></div>' +
       '<button type="button" class="logout" id="addRule">' + t2('aAddRule') + '</button></div>';
     document.getElementById('automBody').innerHTML = h;
@@ -609,15 +725,24 @@
     var ml = document.getElementById('menuList');
     (menu.items || []).forEach(function (it) { ml.appendChild(menuItemEl(it)); });
     document.getElementById('addMenuItem').addEventListener('click', function () { ml.appendChild(menuItemEl({ label: '', reply: '', tag: '', handoff: false })); });
+    var cl = document.getElementById('cannedList');
+    (automCanned || []).forEach(function (c) { cl.appendChild(cannedRowEl(c)); });
+    document.getElementById('addCanned').addEventListener('click', function () { cl.appendChild(cannedRowEl({})); });
     document.getElementById('automMsg').textContent = '';
   }
 
   function openAutom() {
-    api('GET', '/api/collections/chat_sites/records?perPage=1').then(function (d) {
+    var q = '/api/collections/chat_sites/records?perPage=1';
+    if (siteFilter !== 'all') q += '&filter=' + encodeURIComponent("id='" + siteFilter + "'");
+    api('GET', q).then(function (d) {
       automSite = (d.items || [])[0];
       if (!automSite) { alert(t2('noSite')); return; }
-      renderAutom();
-      document.getElementById('autom').classList.add('on');
+      return api('GET', '/api/collections/chat_canned/records?perPage=200&sort=shortcut&filter=' +
+        encodeURIComponent("site='" + automSite.id + "'")).then(function (r) {
+        automCanned = r.items || [];
+        renderAutom();
+        document.getElementById('autom').classList.add('on');
+      });
     }).catch(function (e) { alert(t2('loadErr') + JSON.stringify(e.data || e)); });
   }
 
@@ -661,9 +786,42 @@
       hours: hours,
       rules: rules
     };
+    function saveCanned() {
+      var rows = Array.prototype.map.call(document.querySelectorAll('#cannedList .rule'), function (div) {
+        return {
+          id: div.getAttribute('data-id') || '',
+          shortcut: div.querySelector('.c_shortcut').value.trim(),
+          title: div.querySelector('.c_title').value.trim(),
+          body: div.querySelector('.c_body').value.trim(),
+        };
+      }).filter(function (c) { return c.body; });
+      var keep = {};
+      rows.forEach(function (c) { if (c.id) keep[c.id] = 1; });
+      var dels = (automCanned || []).filter(function (c) { return !keep[c.id]; }).map(function (c) {
+        return api('DELETE', '/api/collections/chat_canned/records/' + c.id).catch(function () {});
+      });
+      var ops = rows.map(function (c) {
+        var rec = { site: automSite.id, shortcut: c.shortcut, title: c.title, body: c.body };
+        if (c.id) return api('PATCH', '/api/collections/chat_canned/records/' + c.id, rec).catch(function () {});
+        return api('POST', '/api/collections/chat_canned/records', rec).catch(function () {});
+      });
+      return Promise.all(dels.concat(ops));
+    }
+    function saveSignature() {
+      var inp = document.getElementById('f_my_signature');
+      if (!inp || !me || me.collectionName !== 'users') return Promise.resolve();
+      return api('PATCH', '/api/collections/users/records/' + me.id, { signature: inp.value.trim() })
+        .then(function (r) { me.signature = r.signature || ''; }).catch(function () {});
+    }
     document.getElementById('automMsg').textContent = t2('saving');
     api('PATCH', '/api/collections/chat_sites/records/' + automSite.id, body)
-      .then(function (rec) { automSite = rec; document.getElementById('automMsg').textContent = t2('saved'); })
+      .then(function (rec) {
+        automSite = rec;
+        return Promise.all([saveCanned(), saveSignature()]).then(function () {
+          document.getElementById('automMsg').textContent = t2('saved');
+          loadMeta();
+        });
+      })
       .catch(function (e) { document.getElementById('automMsg').textContent = 'Error: ' + JSON.stringify(e.data || e); });
   }
 
@@ -683,8 +841,10 @@
 
   // existing session?
   if (token) {
-    api('POST', '/api/collections/_superusers/auth-refresh').then(boot).catch(function () {
-      token = null; try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+    api('POST', '/api/collections/users/auth-refresh').then(boot).catch(function () {
+      api('POST', '/api/collections/_superusers/auth-refresh').then(boot).catch(function () {
+        token = null; try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+      });
     });
   }
 })();

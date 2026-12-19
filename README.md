@@ -103,6 +103,27 @@ Everything above is data on the site's `chat_sites` record, not code. Two ways t
   the keyword rules (add / remove / edit) — and saves with `Guardado ✓` / `Saved ✓`.
 - **Or** PocketBase admin → `/_/` → `chat_sites` → record → edit `hours` / `rules` JSON by hand.
 
+## Agents, assignment, notes, canned replies, signature
+
+The inbox is multi-user: **agents are PocketBase `users`** (auth collection), the superuser still works too.
+
+- **Create an agent** — PocketBase admin → `/_/` → `users` → New record (email + password), then set `name`,
+  `role` (`admin`/`agent`) and `signature` (appended to their replies). Public sign-up is disabled
+  (`createRule: null`); only the superuser creates agents.
+- **Login** — `/inbox/` accepts either an agent (`users`) or the superuser.
+- **Assign** — the thread header has an agent selector (`chat_conversations.assignee`); the list shows the
+  assignee tag; the reply automatically assigns the conversation to you if it was unassigned. Filters:
+  *Todos / Míos / Sin asignar*; a **site** filter narrows the list to one `chat_sites` record.
+- **Internal notes** — tick *Nota interna* in the reply bar: stored as `chat_messages.role = note`, shown in
+  yellow in the thread, **never** returned by the widget routes.
+- **Canned replies** — collection `chat_canned` (`site`, `shortcut`, `title`, `body`), managed in
+  ⚙ Automatizaciones → *Respuestas rápidas*; pick one from the *Plantillas…* dropdown in the reply bar.
+- **Signature** — set in ⚙ Automatizaciones → *Mi firma* (your own `users.signature`); the *Firma* checkbox
+  in the reply bar appends it to agent replies.
+
+Limitations of the v1: any authenticated agent can see every site (the `users.sites` field exists but rules
+don't scope by it yet); the `role` field is informational; no per-agent notifications/round-robin yet.
+
 ## Menus (buttons)
 
 Optional. A ChatKit-style menu shown as tappable buttons in the widget — no WhatsApp API, plain
