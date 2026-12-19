@@ -678,7 +678,11 @@
 
   document.getElementById('takeBot').addEventListener('click', function () {
     if (!sel) return;
-    api('PATCH', '/api/collections/chat_conversations/records/' + sel.id, { bot: !sel.bot })
+    var nextBot = !sel.bot;
+    var patch = { bot: nextBot };
+    // bot off = a human owns it now -> pending queue; bot back on -> leaves the queue
+    if (sel.status !== 'closed') patch.status = nextBot ? 'open' : 'pending';
+    api('PATCH', '/api/collections/chat_conversations/records/' + sel.id, patch)
       .then(function (c) { Object.assign(sel, c); renderList(); renderThreadHead(); });
   });
 
