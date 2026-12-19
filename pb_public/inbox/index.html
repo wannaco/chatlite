@@ -120,6 +120,9 @@
     .thread-head .sub { display:none; }
     .bubble { max-width:88%; }
     .reply { padding:10px; padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px)); }
+    .canned-suggest { left:8px; right:8px; }
+    .canned-suggest .cs-item { padding:12px 14px; font-size:14px; min-height:44px; align-items:center; }
+    .canned-suggest .cs-key { font-size:14px; }
     .reply textarea { font-size:16px; height:44px; }
     .reply button { padding:0 14px; }
   }
@@ -531,12 +534,14 @@
     hideSuggest();
     ta.focus();
   }
-  document.getElementById('cannedSuggest').addEventListener('mousedown', function (ev) {
+  function onSuggestPick(ev) {
     var it = ev.target.closest('.cs-item');
     if (!it) return;
-    ev.preventDefault();
+    if (ev.type === 'mousedown') ev.preventDefault();
     pickSuggest(parseInt(it.getAttribute('data-i'), 10));
-  });
+  }
+  document.getElementById('cannedSuggest').addEventListener('mousedown', onSuggestPick);
+  document.getElementById('cannedSuggest').addEventListener('click', onSuggestPick);
   document.getElementById('replyText').addEventListener('input', function () {
     var m = this.value.match(/^\/(\S*)$/);
     if (m) renderSuggest(m[1]); else hideSuggest();
