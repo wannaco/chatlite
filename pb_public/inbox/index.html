@@ -9,12 +9,12 @@
   :root { --ink:#0d1117; --panel:#161b22; --panel2:#1c2230; --line:#26303d; --text:#e6edf3; --dim:#8b98a5;
           --accent:#0099e5; --good:#3fb950; --bad:#f85149; --warn:#d29922; }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--ink); color:var(--text); font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif; height:100vh; overflow:hidden; }
+  body { margin:0; background:var(--ink); color:var(--text); font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif; height:100vh; height:100dvh; overflow:hidden; }
   button { font:inherit; cursor:pointer; }
   a { color:var(--accent); }
 
   /* ── login ─────────────────────────────── */
-  #login { height:100vh; display:flex; align-items:center; justify-content:center; }
+  #login { height:100vh; height:100dvh; display:flex; align-items:center; justify-content:center; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:26px; width:340px; }
   .card h1 { font-size:18px; margin:0 0 4px; }
   .card p { margin:0 0 18px; color:var(--dim); font-size:13px; }
@@ -24,7 +24,7 @@
   .err { color:var(--bad); font-size:12.5px; margin-top:8px; min-height:16px; }
 
   /* ── app ───────────────────────────────── */
-  #app { display:none; height:100vh; grid-template-columns: 320px 1fr; }
+  #app { display:none; height:100vh; height:100dvh; grid-template-columns: 320px 1fr; }
   #app.on { display:grid; }
 
   aside { border-right:1px solid var(--line); background:var(--panel); display:flex; flex-direction:column; min-height:0; min-width:0; }
@@ -107,7 +107,9 @@
     .thread-head { padding:11px 14px; gap:8px; }
     .thread-head .sub { display:none; }
     .bubble { max-width:88%; }
-    .reply { padding:10px; }
+    .reply { padding:10px; padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px)); }
+    .reply textarea { font-size:16px; height:44px; }
+    .reply button { padding:0 14px; }
   }
 </style>
 </head>
