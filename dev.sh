@@ -36,7 +36,7 @@ case "$cmd" in
       --publicDir=./pb_public >>"${LOG}" 2>&1 &
     echo $! > "${PIDFILE}"
     sleep 2
-    is_up && echo "started + healthy: http://127.0.0.1:${PORT}/demo.html" || {
+    is_up && echo "started + healthy: http://127.0.0.1:${PORT}/demo/" || {
       echo "started but health check failed — see ${LOG}"
       tail -n 20 "${LOG}"
       exit 1
@@ -83,10 +83,10 @@ case "$cmd" in
       exit 1
     fi
     echo "chatlite: RUNNING (pid ${pid})"
-    echo "  demo:   http://127.0.0.1:${PORT}/demo.html"
-    echo "  inbox:  http://127.0.0.1:${PORT}/inbox.html"
+    echo "  demo:   http://127.0.0.1:${PORT}/demo/"
+    echo "  inbox:  http://127.0.0.1:${PORT}/inbox/"
     echo "  admin:  http://127.0.0.1:${PORT}/_/"
-    for path in api/health demo.html inbox.html widget.js; do
+    for path in api/health demo/ inbox/ widget.js; do
       code=$(curl -sS -m 3 -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PORT}/${path}" 2>/dev/null)
       echo "  ${path}: ${code:-timeout}"
     done

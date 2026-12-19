@@ -3,6 +3,13 @@
  * ChatLite routes. Each handler runs in its own isolated JSVM runtime, so the
  * helpers live in utils.js and are pulled in with require(__hooks + "/utils.js").
  */
+// ── legacy .html URLs → clean paths ───────────────────────────────────────
+// The pages live at pb_public/<name>/index.html, so PocketBase serves them at
+// /inbox/, /demo/, /side-by-side/. Keep the old .html links working.
+routerAdd("GET", "/inbox.html", (e) => e.redirect(301, "/inbox/"));
+routerAdd("GET", "/demo.html", (e) => e.redirect(301, "/demo/"));
+routerAdd("GET", "/side-by-side.html", (e) => e.redirect(301, "/side-by-side/"));
+
 // ── POST /api/chat/session ─────────────────────────────────────────────────
 
 routerAdd("POST", "/api/chat/session", (e) => {

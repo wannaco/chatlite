@@ -25,7 +25,7 @@ docker run -d --name chatlite -p 8090:8090 \
 The entrypoint creates the PocketBase superuser from those two env vars (first boot, idempotent) and
 serves on 8090. Then:
 
-- **Widget demo:** `/demo.html` · **Agent inbox:** `/inbox.html` · **Admin:** `/_/`
+- **Widget demo:** `/demo/` · **Agent inbox:** `/inbox/` · **Admin:** `/_/`
 
 ## Run it (local dev)
 
@@ -38,10 +38,10 @@ python3 setup.py            # collections + seed the mayorga-demo site (uses PB_
 ./dev.sh start              # or: ./dev.sh status | logs | restart | stop
 ```
 
-- **Demo page:** http://127.0.0.1:8093/demo.html (Mayorga Autopartes with the widget)
-- **Agent inbox:** http://127.0.0.1:8093/inbox.html (superuser login — see `.env`)
+- **Demo page:** http://127.0.0.1:8093/demo/ (Mayorga Autopartes with the widget)
+- **Agent inbox:** http://127.0.0.1:8093/inbox/ (superuser login — see `.env`)
 - **Admin:** http://127.0.0.1:8093/_/
-- **Side-by-side view:** http://127.0.0.1:8093/side-by-side.html
+- **Side-by-side view:** http://127.0.0.1:8093/side-by-side/
 
 ### Credentials
 
@@ -122,7 +122,7 @@ Everything above is data on the site's `chat_sites` record, not code. Two ways t
    ```
 
 3. Done — the bubble appears bottom-right, visitors get the greeting, the automations run, and the
-   conversation shows up in `/inbox.html` in real time.
+   conversation shows up in `/inbox/` in real time.
 
 Attributes (all optional except `data-site`):
 

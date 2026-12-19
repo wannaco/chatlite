@@ -40,6 +40,6 @@ licenses.
 
 ## 3. Browser code
 
-The widget (`pb_public/widget.js`), inbox (`pb_public/inbox.html`) and demo page
-(`pb_public/demo.html`) are self-contained: no JavaScript libraries, fonts,
+The widget (`pb_public/widget.js`), inbox (`pb_public/inbox/index.html`) and demo page
+(`pb_public/demo/index.html`) are self-contained: no JavaScript libraries, fonts,
 stylesheets or images are loaded from public CDNs at runtime.
