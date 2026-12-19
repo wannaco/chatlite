@@ -89,7 +89,8 @@ Handlers run in an isolated JSVM runtime, so the helpers live in `pb_hooks/utils
 1. **Business hours** — outside `hours` (site-local via `utc_offset`) send `away_message` once, tag `after-hours`.
 2. **Keyword rules** — `rules: [{match: [...], reply, tag}]`; first hit per rule replies once and tags the conversation.
 3. **Lead capture** — an email or phone number in the message is saved on the visitor, tagged `lead`, and POSTed to `notify_webhook` (`{event:"chatlite.lead", site, conversation, visitor, message}`) — e.g. into n8n.
-   - **Webhook shape is auto-adapted by URL:** `chat.googleapis.com` (Google Chat incoming webhook) and `hooks.slack.com` get `{"text": "🔔 Nuevo lead…"}`; `discord.com/api/webhooks` gets `{"content": …}`; anything else gets the raw ChatLite JSON (n8n, Zapier, your own endpoint).
+   - **Webhook shape is auto-adapted by URL:** `chat.googleapis.com` (Google Chat incoming webhook) and `hooks.slack.com` get `{"text": "🔔 Nuevo lead…"}`; `discord.com/api/webhooks` gets `{"content": …}`; **ntfy** (`https://ntfy.sh/<topic>`, or your own ntfy host) gets a plain-text body with `Title` / `Priority` / `Tags` headers — the ntfy app on the phone pushes it; anything else gets the raw ChatLite JSON (n8n, Zapier, your own endpoint).
+   - **ntfy (phone push, no PWA):** install the ntfy app → subscribe to a topic (use a long random name; the topic is the secret) → paste `https://ntfy.sh/<topic>` in **Automatizaciones → Webhook**.
    - Google Chat: Space → Apps & integrations → Webhooks → copy URL → paste it in **Automatizaciones → Webhook**.
 4. **Human takeover** — once an agent replies, `bot` goes false and later messages fire `chatlite.message` webhooks instead of bot replies.
 

@@ -177,25 +177,54 @@ function chatTextFor(payload) {
  * and Slack only accept {"text": ...} (they reject unknown fields); Discord
  * wants {"content": ...}. Anything else gets the raw ChatLite payload (n8n etc.).
  */
-function webhookBody(url, payload) {
+function asciiOnly(v) {
+  return String(v || "").replace(/[^\x20-\x7E]/g, "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Per-platform webhook shape (URL tells us the target):
+ *  - Google Chat / Slack incoming webhooks -> {"text": "..."}
+ *  - Discord -> {"content": "..."}
+ *  - ntfy (https://ntfy.sh/<topic>) -> plain-text body + Title / Priority / Tags headers
+ *    (phone push via the ntfy app, no PWA needed)
+ *  - anything else -> the raw ChatLite JSON payload (n8n, Zapier, your own endpoint)
+ */
+function webhookRequest(url, payload) {
   var u = String(url || "").toLowerCase();
   var text = chatTextFor(payload);
-  if (u.indexOf("chat.googleapis.com") !== -1) return { text: text };
-  if (u.indexOf("hooks.slack.com") !== -1) return { text: text };
+  var isLead = payload.event === "chatlite.lead";
+  var json = { "content-type": "application/json" };
+  if (u.indexOf("ntfy.") !== -1 || u.indexOf("//ntfy") !== -1 || u.indexOf("/ntfy/") !== -1) {
+    return {
+      body: text,
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "Title": asciiOnly((isLead ? "Nuevo lead" : "Nuevo mensaje") + " - " + (payload.site || "ChatLite")),
+        "Priority": isLead ? "high" : "default",
+        "Tags": isLead ? "bell" : "speech_balloon",
+      },
+    };
+  }
+  if (u.indexOf("chat.googleapis.com") !== -1 || u.indexOf("hooks.slack.com") !== -1) {
+    return { body: JSON.stringify({ text: text }), headers: json };
+  }
   if (u.indexOf("discord.com/api/webhooks") !== -1 ||
-      u.indexOf("discordapp.com/api/webhooks") !== -1) return { content: text };
-  return payload;
+      u.indexOf("discordapp.com/api/webhooks") !== -1) {
+    return { body: JSON.stringify({ content: text }), headers: json };
+  }
+  return { body: JSON.stringify(payload), headers: json };
 }
 
 function notifyWebhook(site, payload) {
   var url = site.getString("notify_webhook");
   if (!url) return;
   try {
+    var req = webhookRequest(url, payload);
     $http.send({
       url: url,
       method: "POST",
-      body: JSON.stringify(webhookBody(url, payload)),
-      headers: { "content-type": "application/json" },
+      body: req.body,
+      headers: req.headers,
       timeout: 5,
     });
   } catch (err) {
