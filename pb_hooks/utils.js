@@ -436,7 +436,8 @@ function runAutomations(site, visitor, conv, text) {
 
 
 // ── timed rules (cron every 5 minutes) ─────────────────────────────────────
-// chat_sites.timers = { idle_hours, idle_message, pending_minutes, autoclose_days }
+// chat_sites.timers = { idle_minutes, idle_message, pending_minutes, autoclose_days }
+// (legacy idle_hours is still honoured: idle_minutes missing -> idle_hours * 60)
 
 function dateMs(s) {
   if (!s) return 0;
@@ -490,9 +491,11 @@ function runTimers() {
       if (!lastAt) continue;
       var age = now - lastAt;
 
-      // 1. idle follow-up
-      if (t.idle_hours > 0 && t.idle_message && conv.getBool("bot") &&
-          !conv.getString("followup_sent") && age > t.idle_hours * 3600 * 1000) {
+      // 1. idle follow-up (minutes; legacy idle_hours is still honoured)
+      var idleMin = t.idle_minutes;
+      if ((idleMin === undefined || idleMin === null) && t.idle_hours > 0) idleMin = t.idle_hours * 60;
+      if (idleMin > 0 && t.idle_message && conv.getBool("bot") &&
+          !conv.getString("followup_sent") && age > idleMin * 60 * 1000) {
         var last = lastMessage(conv.id);
         if (last && last.getString("role") === "bot") {
           addMessage(conv, "bot", t.idle_message);

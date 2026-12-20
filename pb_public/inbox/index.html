@@ -261,9 +261,9 @@
       aWebhookHelp: 'El formato se detecta por la URL: ntfy (push al teléfono), Google Chat, Slack, Discord, o JSON crudo para n8n/Zapier.',
       aAdvancedNote: 'El código usa este site_key; pegalo antes de cerrar el body en tu sitio.',
       aNoSignature: 'La firma es por cuenta de agente; iniciá sesión como agente para editarla.',
-      tTimers: 'Temporizadores', tIdleHours: 'Seguimiento al visitante (horas, 0 = no)', tIdleMsg: 'Mensaje de seguimiento',
+      tTimers: 'Temporizadores', tIdleMin: 'Seguimiento al visitante (minutos, 0 = no)', tIdleMsg: 'Mensaje de seguimiento',
       tPendingMin: 'Aviso de pendiente sin respuesta (minutos, 0 = no)', tCloseDays: 'Cerrar inactivas (días, 0 = no)',
-      tTimersHint: 'Se revisan cada 5 minutos. El aviso de pendiente usa el webhook de la pestaña Notificaciones.',
+      tTimersHint: 'Se revisan cada minuto. El aviso de pendiente usa el webhook de la pestaña Notificaciones.',
       aSubmenu: 'Submenú', aAddSub: '+ Sub-opción', aSubPrompt: 'Pregunta del submenú', pickConv: 'Elegí una conversación', back: '← Chats',
       botToggle: 'Bot on/off', takeBotTitle: 'Devolver la conversación al bot', close: 'Cerrar',
       replyPh: 'Escribí la respuesta como agente…', send: 'Enviar', now: 'ahora', min: 'min', h: 'h',
@@ -290,9 +290,9 @@
       aWebhookHelp: 'Format auto-detected from the URL: ntfy (phone push), Google Chat, Slack, Discord, or raw JSON for n8n/Zapier.',
       aAdvancedNote: 'The snippet uses this site_key; paste it before the end of body on your site.',
       aNoSignature: 'Signature is per agent account; sign in as an agent to edit it.',
-      tTimers: 'Timers', tIdleHours: 'Follow-up when the visitor goes quiet (hours, 0 = off)', tIdleMsg: 'Follow-up message',
+      tTimers: 'Timers', tIdleMin: 'Follow-up when the visitor goes quiet (minutes, 0 = off)', tIdleMsg: 'Follow-up message',
       tPendingMin: 'Unanswered pending reminder (minutes, 0 = off)', tCloseDays: 'Auto-close inactive conversations (days, 0 = off)',
-      tTimersHint: 'Checked every 5 minutes. The pending reminder uses the webhook from Notifications.',
+      tTimersHint: 'Checked every minute. The pending reminder uses the webhook from Notifications.',
       aSubmenu: 'Submenu', aAddSub: '+ Sub-option', aSubPrompt: 'Submenu prompt', pickConv: 'Pick a conversation', back: '← Chats',
       botToggle: 'Bot on/off', takeBotTitle: 'Hand the conversation back to the bot', close: 'Close',
       replyPh: 'Write your reply as an agent…', send: 'Send', now: 'just now', min: 'min', h: 'h',
@@ -1037,9 +1037,12 @@
     }
     pHours += '</div><div class="sec"><h4>' + t2('aAway') + '</h4>' + fld(t2('aAway'), 'f_away', s.away_message) + '</div>';
 
-    // 3b · timers
+    // 3b · timers (minutes)
+    var idleMin = (tm.idle_minutes === undefined || tm.idle_minutes === null)
+      ? (tm.idle_hours > 0 ? Math.round(tm.idle_hours * 60) : 0)
+      : tm.idle_minutes;
     var pTimers = '<div class="sec"><h4>' + t2('tTimers') + '</h4>' +
-      '<label class="fld">' + t2('tIdleHours') + '<input id="f_t_idle_hours" type="number" min="0" step="0.5" value="' + esc(tm.idle_hours || 0) + '"></label>' +
+      '<label class="fld">' + t2('tIdleMin') + '<input id="f_t_idle_min" type="number" min="0" step="1" value="' + esc(idleMin) + '"></label>' +
       '<label class="fld">' + t2('tIdleMsg') + '<input id="f_t_idle_msg" type="text" value="' + esc(tm.idle_message || '') + '"></label>' +
       '<label class="fld">' + t2('tPendingMin') + '<input id="f_t_pending_min" type="number" min="0" step="1" value="' + esc(tm.pending_minutes || 0) + '"></label>' +
       '<label class="fld">' + t2('tCloseDays') + '<input id="f_t_close_days" type="number" min="0" step="1" value="' + esc(tm.autoclose_days || 0) + '"></label>' +
@@ -1154,7 +1157,7 @@
       hours: hours,
       rules: rules,
       timers: {
-        idle_hours: parseFloat(gv('f_t_idle_hours')) || 0,
+        idle_minutes: parseFloat(gv('f_t_idle_min')) || 0,
         idle_message: gv('f_t_idle_msg'),
         pending_minutes: parseFloat(gv('f_t_pending_min')) || 0,
         autoclose_days: parseFloat(gv('f_t_close_days')) || 0

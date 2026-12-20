@@ -170,9 +170,9 @@ routerAdd("POST", "/api/chat/agent-reply", (e) => {
   return e.json(200, { messages: h.messagesOf(conv.id, true) });
 }, $apis.requireAuth());
 
-// ── timed rules (cron, every 5 min) ────────────────────────────────────────
+// ── timed rules (cron, every minute) ───────────────────────────────────────
 // Idle follow-up / pending reminder / auto-close (see utils.js runTimers).
-cronAdd("chatlite_timers", "*/5 * * * *", (e) => {
+cronAdd("chatlite_timers", "* * * * *", (e) => {
   var h = require(__hooks + "/utils.js");
   h.runTimers();
 });

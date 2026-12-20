@@ -239,13 +239,13 @@ Handlers live in `pb_hooks/chatlite.pb.js`; the shared logic (automations, menus
 All of it is data on the site's `chat_sites` record — editable in **⚙ Automatizaciones** or in the admin
 panel (`/_/` → `chat_sites`).
 
-### Timed rules (cron, every 5 min)
+### Timed rules (cron, every minute)
 
-Per site in **⚙ → Temporizadores** (`chat_sites.timers`):
+Per site in **⚙ → Temporizadores** (`chat_sites.timers`); all three are in **minutes** (well, auto-close is in days):
 
 | Setting | What it does |
 |---|---|
-| `idle_hours` + `idle_message` | bot on, visitor quiet for N hours after the last bot message → the bot sends the follow-up once (tag `followup`) |
+| `idle_minutes` + `idle_message` | bot on, visitor quiet for N minutes after the last bot message → the bot sends the follow-up once (tag `followup`) · legacy `idle_hours` still read (×60) |
 | `pending_minutes` | conversation waiting for a human for N minutes → the webhook fires again as `chatlite.reminder` (tag `reminded`) |
 | `autoclose_days` | nothing for N days → status `closed` (tag `auto-closed`) |
 
