@@ -120,6 +120,9 @@
   .hrow .chk { min-width:120px; }
   .rule { border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px; margin-bottom:8px; background:var(--panel2); }
   .rule textarea { min-height:56px; resize:vertical; }
+  .msub { margin-top:8px; padding-left:10px; border-left:2px solid var(--accent); display:flex; flex-direction:column; gap:8px; }
+  .msub .rule { margin-bottom:0; background:var(--ink); }
+  .msub .m_subprompt { margin-bottom:2px; }
   .btn-primary { background:var(--accent); border:0; color:#fff; font-weight:600; border-radius:9px; padding:9px 18px; }
   .modal-head select { background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:6px 8px; font:inherit; font-size:12.5px; max-width:230px; margin-left:auto; }
   .tabs { display:flex; gap:6px; padding:10px 18px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
@@ -257,7 +260,11 @@
       copy: 'Copiar', copied: 'Copiado ✓', embedLbl: 'Código para tu web (al final del body)', siteKeyLbl: 'site_key del widget', siteIdLbl: 'ID del sitio',
       aWebhookHelp: 'El formato se detecta por la URL: ntfy (push al teléfono), Google Chat, Slack, Discord, o JSON crudo para n8n/Zapier.',
       aAdvancedNote: 'El código usa este site_key; pegalo antes de cerrar el body en tu sitio.',
-      aNoSignature: 'La firma es por cuenta de agente; iniciá sesión como agente para editarla.', pickConv: 'Elegí una conversación', back: '← Chats',
+      aNoSignature: 'La firma es por cuenta de agente; iniciá sesión como agente para editarla.',
+      tTimers: 'Temporizadores', tIdleHours: 'Seguimiento al visitante (horas, 0 = no)', tIdleMsg: 'Mensaje de seguimiento',
+      tPendingMin: 'Aviso de pendiente sin respuesta (minutos, 0 = no)', tCloseDays: 'Cerrar inactivas (días, 0 = no)',
+      tTimersHint: 'Se revisan cada 5 minutos. El aviso de pendiente usa el webhook de la pestaña Notificaciones.',
+      aSubmenu: 'Submenú', aAddSub: '+ Sub-opción', aSubPrompt: 'Pregunta del submenú', pickConv: 'Elegí una conversación', back: '← Chats',
       botToggle: 'Bot on/off', takeBotTitle: 'Devolver la conversación al bot', close: 'Cerrar',
       replyPh: 'Escribí la respuesta como agente…', send: 'Enviar', now: 'ahora', min: 'min', h: 'h',
       noConvs: 'Sin conversaciones', visitor: 'Visitante', agent: 'Agente', bot: 'Bot',
@@ -282,7 +289,11 @@
       copy: 'Copy', copied: 'Copied ✓', embedLbl: 'Snippet for your site (end of body)', siteKeyLbl: 'widget site_key', siteIdLbl: 'Site ID',
       aWebhookHelp: 'Format auto-detected from the URL: ntfy (phone push), Google Chat, Slack, Discord, or raw JSON for n8n/Zapier.',
       aAdvancedNote: 'The snippet uses this site_key; paste it before the end of body on your site.',
-      aNoSignature: 'Signature is per agent account; sign in as an agent to edit it.', pickConv: 'Pick a conversation', back: '← Chats',
+      aNoSignature: 'Signature is per agent account; sign in as an agent to edit it.',
+      tTimers: 'Timers', tIdleHours: 'Follow-up when the visitor goes quiet (hours, 0 = off)', tIdleMsg: 'Follow-up message',
+      tPendingMin: 'Unanswered pending reminder (minutes, 0 = off)', tCloseDays: 'Auto-close inactive conversations (days, 0 = off)',
+      tTimersHint: 'Checked every 5 minutes. The pending reminder uses the webhook from Notifications.',
+      aSubmenu: 'Submenu', aAddSub: '+ Sub-option', aSubPrompt: 'Submenu prompt', pickConv: 'Pick a conversation', back: '← Chats',
       botToggle: 'Bot on/off', takeBotTitle: 'Hand the conversation back to the bot', close: 'Close',
       replyPh: 'Write your reply as an agent…', send: 'Send', now: 'just now', min: 'min', h: 'h',
       noConvs: 'No conversations', visitor: 'Visitor', agent: 'Agent', bot: 'Bot',
@@ -820,9 +831,9 @@
     return '<label class="fld">' + label + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(val == null ? '' : val) + '"></label>';
   }
 
-  function menuItemEl(it) {
+  function menuChildEl(it) {
     var div = document.createElement('div');
-    div.className = 'rule';
+    div.className = 'rule mi mchild';
     div.innerHTML =
       '<input class="m_label" placeholder="' + t2('aMenuLabel') + '" value="' + esc(it.label || '') + '">' +
       '<textarea class="m_reply" placeholder="' + t2('aReply') + '">' + esc(it.reply || '') + '</textarea>' +
@@ -831,6 +842,77 @@
       '<button type="button" class="logout m_del">' + t2('aRemove') + '</button></div>';
     div.querySelector('.m_del').addEventListener('click', function () { div.remove(); });
     return div;
+  }
+
+  function menuItemEl(it) {
+    var div = document.createElement('div');
+    div.className = 'rule mi';
+    div.innerHTML =
+      '<input class="m_label" placeholder="' + t2('aMenuLabel') + '" value="' + esc(it.label || '') + '">' +
+      '<textarea class="m_reply" placeholder="' + t2('aReply') + '">' + esc(it.reply || '') + '</textarea>' +
+      '<div style="display:flex;gap:8px;align-items:center"><input class="m_tag" placeholder="' + t2('aTag') + '" value="' + esc(it.tag || '') + '">' +
+      '<label class="chk"><input type="checkbox" class="m_handoff"' + (it.handoff ? ' checked' : '') + '> ' + t2('aMenuHandoff') + '</label>' +
+      '<button type="button" class="logout m_subbtn">' + t2('aSubmenu') + '</button>' +
+      '<button type="button" class="logout m_del">' + t2('aRemove') + '</button></div>' +
+      '<div class="msub" style="display:none">' +
+        '<input class="m_subprompt" placeholder="' + t2('aSubPrompt') + '" value="' + esc(it.submenu_prompt || '') + '">' +
+        '<div class="msub-list"></div>' +
+        '<button type="button" class="logout m_addsub">' + t2('aAddSub') + '</button>' +
+      '</div>';
+    var sub = div.querySelector('.msub');
+    var list = div.querySelector('.msub-list');
+    function addSubItem(child) { list.appendChild(menuChildEl(child || {})); sub.style.display = ''; }
+    if (it.submenu && it.submenu.length) {
+      it.submenu.forEach(function (c) { list.appendChild(menuChildEl(c)); });
+      sub.style.display = '';
+    }
+    div.querySelector('.m_subbtn').addEventListener('click', function () {
+      if (sub.style.display === 'none') { sub.style.display = ''; if (!list.children.length) addSubItem({}); }
+      else sub.style.display = 'none';
+    });
+    div.querySelector('.m_addsub').addEventListener('click', function () { addSubItem({}); });
+    div.querySelector('.m_del').addEventListener('click', function () { div.remove(); });
+    return div;
+  }
+
+  function slugMenuKey(label, used) {
+    var base = String(label || '').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'op';
+    var k = base, n = 2;
+    while (used[k]) { k = base + '-' + n; n++; }
+    used[k] = 1;
+    return k;
+  }
+  function readMenuFields(el) {
+    return {
+      label: el.querySelector('.m_label').value.trim(),
+      reply: el.querySelector('.m_reply').value.trim(),
+      tag: el.querySelector('.m_tag').value.trim(),
+      handoff: el.querySelector('.m_handoff').checked,
+    };
+  }
+  function collectMenu() {
+    var used = {}, out = [];
+    Array.prototype.forEach.call(document.querySelectorAll('#menuList > .mi'), function (div) {
+      var f = readMenuFields(div);
+      var subs = [];
+      Array.prototype.forEach.call(div.querySelectorAll('.msub-list > .mchild'), function (cd) {
+        var cf = readMenuFields(cd);
+        if (!cf.label || (!cf.reply && !cf.handoff)) return;
+        cf.key = slugMenuKey(cf.label, used);
+        subs.push(cf);
+      });
+      if (!f.label || (!f.reply && !f.handoff && !subs.length)) return;
+      var item = { key: slugMenuKey(f.label, used), label: f.label, reply: f.reply, tag: f.tag, handoff: f.handoff };
+      if (subs.length) {
+        item.submenu = subs;
+        var sp = div.querySelector('.m_subprompt');
+        if (sp && sp.value.trim()) item.submenu_prompt = sp.value.trim();
+      }
+      out.push(item);
+    });
+    return out;
   }
 
   var automCanned = [];
@@ -851,6 +933,7 @@
     { id: 'site', label: 'tSite' },
     { id: 'bot', label: 'tBot' },
     { id: 'hours', label: 'tHours' },
+    { id: 'timers', label: 'tTimers' },
     { id: 'notify', label: 'tNotify' },
     { id: 'team', label: 'tTeam' },
     { id: 'advanced', label: 'tAdvanced' }
@@ -900,6 +983,8 @@
     if (typeof hours === 'string') { try { hours = JSON.parse(hours); } catch (e) { hours = {}; } }
     var menu = s.menu || {};
     if (typeof menu === 'string') { try { menu = JSON.parse(menu); } catch (e) { menu = {}; } }
+    var tm = s.timers || {};
+    if (typeof tm === 'string') { try { tm = JSON.parse(tm); } catch (e) { tm = {}; } }
 
     // site selector in the modal header
     var ss = document.getElementById('automSiteSel');
@@ -952,6 +1037,14 @@
     }
     pHours += '</div><div class="sec"><h4>' + t2('aAway') + '</h4>' + fld(t2('aAway'), 'f_away', s.away_message) + '</div>';
 
+    // 3b · timers
+    var pTimers = '<div class="sec"><h4>' + t2('tTimers') + '</h4>' +
+      '<label class="fld">' + t2('tIdleHours') + '<input id="f_t_idle_hours" type="number" min="0" step="0.5" value="' + esc(tm.idle_hours || 0) + '"></label>' +
+      '<label class="fld">' + t2('tIdleMsg') + '<input id="f_t_idle_msg" type="text" value="' + esc(tm.idle_message || '') + '"></label>' +
+      '<label class="fld">' + t2('tPendingMin') + '<input id="f_t_pending_min" type="number" min="0" step="1" value="' + esc(tm.pending_minutes || 0) + '"></label>' +
+      '<label class="fld">' + t2('tCloseDays') + '<input id="f_t_close_days" type="number" min="0" step="1" value="' + esc(tm.autoclose_days || 0) + '"></label>' +
+      '<div class="hint">' + t2('tTimersHint') + '</div></div>';
+
     // 4 · notifications
     var pNotify = '<div class="sec"><h4>' + t2('aWebhook') + '</h4>' +
       fld(t2('aWebhook'), 'f_webhook', s.notify_webhook) +
@@ -978,7 +1071,7 @@
       '<pre class="code">' + esc(s.id || '') + '</pre></div>';
 
     document.getElementById('automBody').innerHTML =
-      pane('site', pSite) + pane('bot', pBot) + pane('hours', pHours) +
+      pane('site', pSite) + pane('bot', pBot) + pane('hours', pHours) + pane('timers', pTimers) +
       pane('notify', pNotify) + pane('team', pTeam) + pane('advanced', pAdv);
 
     var rl = document.getElementById('rulesList');
@@ -1038,17 +1131,15 @@
       var tag = div.querySelector('.r_tag').value.trim();
       if (keys.length && reply) rules.push({ match: keys, reply: reply, tag: tag });
     });
-    var menuItems = [];
-    Array.prototype.forEach.call(document.querySelectorAll('#menuList .rule'), function (div) {
-      var label = div.querySelector('.m_label').value.trim();
-      var reply = div.querySelector('.m_reply').value.trim();
-      var tag = div.querySelector('.m_tag').value.trim();
-      var handoff = div.querySelector('.m_handoff').checked;
-      if (!label || (!reply && !handoff)) return;
-      var key = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || ('op' + (menuItems.length + 1));
-      menuItems.push({ key: key, label: label, reply: reply, tag: tag, handoff: handoff });
-    });
-    var menuBody = menuItems.length ? { prompt: gv('f_menu_prompt') || 'Elegí una opción:', items: menuItems, home_keywords: ['menu', 'menú', 'inicio'] } : null;
+    var menuItems = collectMenu();
+    var oldMenu = automSite.menu || {};
+    if (typeof oldMenu === 'string') { try { oldMenu = JSON.parse(oldMenu); } catch (e) { oldMenu = {}; } }
+    var menuBody = menuItems.length ? {
+      prompt: gv('f_menu_prompt') || 'Elegí una opción:',
+      items: menuItems,
+      home_keywords: (oldMenu.home_keywords && oldMenu.home_keywords.length) ? oldMenu.home_keywords : ['menu', 'menú', 'inicio']
+    } : null;
+    if (menuBody && oldMenu.handoff_message) menuBody.handoff_message = oldMenu.handoff_message;
     var body = {
       menu: menuBody,
       lang: (document.getElementById('f_lang') || {}).value || 'es',
@@ -1061,7 +1152,13 @@
       bot_enabled: document.getElementById('f_bot').checked,
       enabled: document.getElementById('f_enabled').checked,
       hours: hours,
-      rules: rules
+      rules: rules,
+      timers: {
+        idle_hours: parseFloat(gv('f_t_idle_hours')) || 0,
+        idle_message: gv('f_t_idle_msg'),
+        pending_minutes: parseFloat(gv('f_t_pending_min')) || 0,
+        autoclose_days: parseFloat(gv('f_t_close_days')) || 0
+      }
     };
     function saveCanned() {
       var rows = Array.prototype.map.call(document.querySelectorAll('#cannedList .rule'), function (div) {

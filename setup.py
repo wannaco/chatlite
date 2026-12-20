@@ -82,6 +82,7 @@ COLLECTIONS = [
         text("notify_webhook", max=300),
         {"name": "hours", "type": "json", "maxSize": 5000},
         {"name": "rules", "type": "json", "maxSize": 5000},
+        {"name": "timers", "type": "json", "maxSize": 2000},
         {"name": "bot_enabled", "type": "bool"},
         {"name": "enabled", "type": "bool"},
     ], ["CREATE UNIQUE INDEX `idx_chat_sites_key` ON `chat_sites` (`site_key`)"]),
@@ -107,6 +108,8 @@ COLLECTIONS = [
         {"name": "unread_visitor", "type": "number", "onlyInt": True},
         {"name": "tags", "type": "json", "maxSize": 2000},
         {"name": "bot", "type": "bool"},
+        {"name": "followup_sent", "type": "date"},
+        {"name": "reminder_sent", "type": "date"},
     ], ["CREATE INDEX `idx_chat_conv_visitor` ON `chat_conversations` (`visitor`)"]),
 
     collection("chat_messages", [

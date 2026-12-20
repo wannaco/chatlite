@@ -99,7 +99,7 @@ Optional attributes:
 | Take over / give back the bot | **Bot: …** button in the thread header |
 | Site filter | dropdown at the top of the sidebar |
 | Desktop notifications | **🔕 / 🔔** button (while the inbox tab is open) |
-| Bot behaviour (greeting, menu, hours, keyword rules, webhook) | **⚙** button |
+| Bot behaviour (greeting, menu with submenus, hours, timers, keyword rules, webhook) | **⚙** button |
 
 **Agents** are PocketBase users: admin panel → `/_/` → **Collections → users → New record** (email,
 password, name, role, signature). Only the superuser can create them — there is no public sign-up.
@@ -226,9 +226,9 @@ Handlers live in `pb_hooks/chatlite.pb.js`; the shared logic (automations, menus
 
 ### Automations (after every visitor message, while the bot is on)
 
-1. **Menus** — clickable options shown in the widget; picking one replies, opens a submenu, or hands off
-   to a human (`handoff: true` → bot off). Greetings like *hola* / *hey* open the menu; typing `1`, `2`…
-   also works.
+1. **Menus** — clickable options shown in the widget; picking one replies, opens a **submenu**
+   (⚙ → Bot → *Submenú*, one nesting level) or hands off to a human (`handoff: true` → bot off).
+   Greetings like *hola* / *hey* open the menu; typing `1`, `2`… also works.
 2. **Business hours** — outside `hours` (site-local, `utc_offset`) send the away message once, tag
    `after-hours`.
 3. **Keyword rules** — `rules: [{match: [...], reply, tag}]`.
@@ -239,13 +239,25 @@ Handlers live in `pb_hooks/chatlite.pb.js`; the shared logic (automations, menus
 All of it is data on the site's `chat_sites` record — editable in **⚙ Automatizaciones** or in the admin
 panel (`/_/` → `chat_sites`).
 
+### Timed rules (cron, every 5 min)
+
+Per site in **⚙ → Temporizadores** (`chat_sites.timers`):
+
+| Setting | What it does |
+|---|---|
+| `idle_hours` + `idle_message` | bot on, visitor quiet for N hours after the last bot message → the bot sends the follow-up once (tag `followup`) |
+| `pending_minutes` | conversation waiting for a human for N minutes → the webhook fires again as `chatlite.reminder` (tag `reminded`) |
+| `autoclose_days` | nothing for N days → status `closed` (tag `auto-closed`) |
+
+A new visitor message resets the follow-up / reminder for that conversation (`followup_sent` / `reminder_sent`).
+
 ### Collections
 
 | Collection | Purpose |
 |---|---|
-| `chat_sites` | one row per website: `site_key`, `name`, `lang`, `greeting`, `menu`, `hours`, `rules`, `utc_offset`, `whatsapp`, `accent`, `notify_webhook`, `bot_enabled`, `enabled` |
+| `chat_sites` | one row per website: `site_key`, `name`, `lang`, `greeting`, `menu`, `hours`, `rules`, `timers`, `utc_offset`, `whatsapp`, `accent`, `notify_webhook`, `bot_enabled`, `enabled` |
 | `chat_visitors` | one per browser: `site`, `token`, `name`, `email`, `phone`, `page`, `last_seen` |
-| `chat_conversations` | `site`, `visitor`, `status`, `bot`, `assignee`, `agent`, `tags`, `unread_agent`, `last_message_at` |
+| `chat_conversations` | `site`, `visitor`, `status`, `bot`, `assignee`, `agent`, `tags`, `unread_agent`, `last_message_at`, `followup_sent`, `reminder_sent` |
 | `chat_messages` | `conversation`, `role` (`visitor`/`bot`/`agent`/`note`), `body`, `options` |
 | `chat_canned` | canned replies: `site`, `shortcut`, `title`, `body` |
 | `users` | agents (email, password, `name`, `role`, `signature`) |

@@ -96,6 +96,11 @@ function addMessage(conv, role, body, options) {
   conv.set("last_message", body);
   conv.set("last_message_at", new Date().toISOString());
   conv.set("unread_agent", conv.getInt("unread_agent") + bump);
+  if (role === "visitor") {
+    // a new visitor message restarts the timed rules for this conversation
+    conv.set("followup_sent", "");
+    conv.set("reminder_sent", "");
+  }
   $app.save(conv);
 
   return rec;
@@ -162,6 +167,10 @@ function chatTextFor(payload) {
   var site = payload.site || "ChatLite";
   var v = payload.visitor || {};
   var who = v.name || v.phone || v.email || "";
+  if (payload.event === "chatlite.reminder") {
+    return "⏰ Conversación esperando respuesta en " + site + (who ? " de " + who : "") +
+      ": «" + (payload.message || "") + "»";
+  }
   if (payload.event === "chatlite.lead") {
     var parts = [];
     if (v.phone) parts.push("📞 " + v.phone);
@@ -195,15 +204,16 @@ function webhookRequest(url, payload) {
   var u = String(url || "").toLowerCase();
   var text = chatTextFor(payload);
   var isLead = payload.event === "chatlite.lead";
+  var isReminder = payload.event === "chatlite.reminder";
   var json = { "content-type": "application/json" };
   if (u.indexOf("ntfy.") !== -1 || u.indexOf("//ntfy") !== -1 || u.indexOf("/ntfy/") !== -1) {
     return {
       body: text,
       headers: {
         "content-type": "text/plain; charset=utf-8",
-        "Title": asciiOnly((isLead ? "Nuevo lead" : "Nuevo mensaje") + " - " + (payload.site || "ChatLite")),
+        "Title": asciiOnly((isLead ? "Nuevo lead" : (isReminder ? "Recordatorio" : "Nuevo mensaje")) + " - " + (payload.site || "ChatLite")),
         "Priority": isLead ? "high" : "default",
-        "Tags": isLead ? "bell" : "speech_balloon",
+        "Tags": isLead ? "bell" : (isReminder ? "alarm_clock" : "speech_balloon"),
       },
     };
   }
@@ -425,6 +435,103 @@ function runAutomations(site, visitor, conv, text) {
 }
 
 
+// ── timed rules (cron every 5 minutes) ─────────────────────────────────────
+// chat_sites.timers = { idle_hours, idle_message, pending_minutes, autoclose_days }
+
+function dateMs(s) {
+  if (!s) return 0;
+  var t = new Date(String(s).replace(" ", "T")).getTime();
+  return isNaN(t) ? 0 : t;
+}
+
+function lastMessage(convId) {
+  var rows = $app.findRecordsByFilter(
+    "chat_messages",
+    "conversation = {:c}",
+    "-created",
+    1,
+    0,
+    { c: convId }
+  );
+  return rows.length ? rows[0] : null;
+}
+
+function visitorById(id) {
+  try { return $app.findRecordById("chat_visitors", toString(id)); } catch (err) { return null; }
+}
+
+/**
+ * Timed rules, run by cron (see chatlite.pb.js):
+ *  - idle follow-up: bot still on and the visitor has been quiet for N hours after the last bot message
+ *  - pending reminder: a conversation has been waiting for a human for N minutes -> webhook again
+ *  - auto-close: nothing for N days -> closed
+ * Every step is skipped for closed conversations.
+ */
+function runTimers() {
+  var now = Date.now();
+  var sites = $app.findRecordsByFilter("chat_sites", "", "", 200, 0);
+  for (var si = 0; si < sites.length; si++) {
+    var site = sites[si];
+    if (site.getBool("enabled") === false) continue;
+    var t = readJSONField(site, "timers", null);
+    if (!t) continue;
+    var convs = $app.findRecordsByFilter(
+      "chat_conversations",
+      "site = {:s}",
+      "-last_message_at",
+      500,
+      0,
+      { s: site.id }
+    );
+    for (var i = 0; i < convs.length; i++) {
+      var conv = convs[i];
+      if (conv.getString("status") === "closed") continue;
+      var lastAt = dateMs(conv.getString("last_message_at"));
+      if (!lastAt) continue;
+      var age = now - lastAt;
+
+      // 1. idle follow-up
+      if (t.idle_hours > 0 && t.idle_message && conv.getBool("bot") &&
+          !conv.getString("followup_sent") && age > t.idle_hours * 3600 * 1000) {
+        var last = lastMessage(conv.id);
+        if (last && last.getString("role") === "bot") {
+          addMessage(conv, "bot", t.idle_message);
+          conv.set("followup_sent", new Date(now).toISOString());
+          $app.save(conv);
+          addTag(conv, "followup");
+        }
+      }
+
+      // 2. pending reminder -> notify the webhook again
+      if (t.pending_minutes > 0 && conv.getString("status") === "pending" &&
+          !conv.getString("reminder_sent") && age > t.pending_minutes * 60 * 1000) {
+        var v = visitorById(conv.getString("visitor"));
+        notifyWebhook(site, {
+          event: "chatlite.reminder",
+          site: site.getString("name"),
+          conversation: conv.id,
+          visitor: v ? {
+            name: v.getString("name"),
+            email: v.getString("email"),
+            phone: v.getString("phone"),
+            page: v.getString("page"),
+          } : {},
+          message: conv.getString("last_message"),
+        });
+        conv.set("reminder_sent", new Date(now).toISOString());
+        $app.save(conv);
+        addTag(conv, "reminded");
+      }
+
+      // 3. auto-close after N days of silence
+      if (t.autoclose_days > 0 && age > t.autoclose_days * 86400 * 1000) {
+        conv.set("status", "closed");
+        $app.save(conv);
+        addTag(conv, "auto-closed");
+      }
+    }
+  }
+}
 
 module.exports = {
   siteByKey: siteByKey,
@@ -438,6 +545,7 @@ module.exports = {
   alreadySaid: alreadySaid,
   notifyWebhook: notifyWebhook,
   runAutomations: runAutomations,
+  runTimers: runTimers,
   readJSONField: readJSONField,
   siteNow: siteNow,
   getMenu: getMenu,
