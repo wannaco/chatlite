@@ -92,14 +92,15 @@ Optional attributes:
 | What | Where |
 |---|---|
 | Answer a visitor | pick the conversation, type in the box, **Enviar** |
-| Assign | agent dropdown in the thread header; filter *Todos / Míos / Sin asignar* |
+| Pending queue | sidebar **Cola (N)** filter — conversations waiting for a human (visitor asked for a person, or wrote while the bot is off); an agent reply clears them |
+| Assign | agent dropdown in the thread header — the assignee shows as an avatar + name chip in the list, your own chats are tinted; filter *Todos / Míos / Sin asignar* |
 | Internal note (visitor never sees it) | tick **Nota interna** before sending |
 | Canned reply | type **`/`** in the reply box and pick (or *Plantillas…*), edit, send |
-| Signature | tick **Firma**; edit it in ⚙ → *Mi firma* |
+| Signature | tick **Firma**; edit it in ⚙ → *Equipo* → *Mi firma* |
 | Take over / give back the bot | **Bot: …** button in the thread header |
 | Site filter | dropdown at the top of the sidebar |
 | Desktop notifications | **🔕 / 🔔** button (while the inbox tab is open) |
-| Bot behaviour (greeting, menu with submenus, hours, timers, keyword rules, webhook) | **⚙** button |
+| Everything about the bot | **⚙ Automatizaciones** — tabs *Sitio y widget · Bot · Horario · Temporizadores · Notificaciones · Equipo · Avanzado* (site selector in its header) |
 
 **Agents** are PocketBase users: admin panel → `/_/` → **Collections → users → New record** (email,
 password, name, role, signature). Only the superuser can create them — there is no public sign-up.
@@ -249,7 +250,13 @@ Per site in **⚙ → Temporizadores** (`chat_sites.timers`); all three are in *
 | `pending_minutes` | conversation waiting for a human for N minutes → the webhook fires again as `chatlite.reminder` (tag `reminded`) |
 | `autoclose_days` | nothing for N days → status `closed` (tag `auto-closed`) |
 
-A new visitor message resets the follow-up / reminder for that conversation (`followup_sent` / `reminder_sent`).
+A new visitor message (or a new agent reply) resets the follow-up for that conversation; the reminder resets on a visitor message (`followup_sent` / `reminder_sent`). The *Mensaje de seguimiento* field shows a **live preview** of the bubble the visitor will see.
+
+### Pending queue (`status = pending`)
+
+A conversation lands in the sidebar **Cola (N)** filter when the visitor asks for a person (menu option with
+`handoff: true`) or sends a message while the bot is off. An agent reply sets it back to `open` — so the
+queue is exactly the conversations waiting for a human.
 
 ### Collections
 
