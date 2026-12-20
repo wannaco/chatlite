@@ -132,6 +132,10 @@
   .code { display:block; background:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:12px ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--text); white-space:pre-wrap; word-break:break-all; margin:4px 0 8px; }
   .rowline { display:flex; gap:8px; align-items:center; margin-bottom:10px; }
   .rowline input { flex:1; background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:8px 10px; font:inherit; outline:none; }
+  .tm-prev { margin:-4px 0 12px; }
+  .tm-prev-l { display:block; font-size:11px; color:var(--dim); margin-bottom:4px; }
+  .tm-bubble { background:#fff; color:#101318; border:1px solid #e3e6ea; border-radius:14px; border-bottom-left-radius:4px; padding:8px 12px; font-size:13px; max-width:340px; white-space:pre-wrap; word-break:break-word; }
+  .tm-bubble.tm-empty { color:#8b98a5; font-style:italic; }
 
   @media (max-width: 820px) {
     #app.on { grid-template-columns: minmax(0, 1fr); }
@@ -263,7 +267,8 @@
       aNoSignature: 'La firma es por cuenta de agente; iniciá sesión como agente para editarla.',
       tTimers: 'Temporizadores', tIdleMin: 'Seguimiento al visitante (minutos, 0 = no)', tIdleMsg: 'Mensaje de seguimiento',
       tPendingMin: 'Aviso de pendiente sin respuesta (minutos, 0 = no)', tCloseDays: 'Cerrar inactivas (días, 0 = no)',
-      tTimersHint: 'Se revisan cada minuto. El aviso de pendiente usa el webhook de la pestaña Notificaciones.',
+      tTimersHint: 'Se revisan cada minuto. El seguimiento sale tras el último mensaje del bot (con el bot activo) o del agente. El aviso de pendiente usa el webhook de la pestaña Notificaciones.',
+      tPrev: 'Vista previa: lo que ve el visitante', tNoMsg: '(sin mensaje)',
       aSubmenu: 'Submenú', aAddSub: '+ Sub-opción', aSubPrompt: 'Pregunta del submenú', pickConv: 'Elegí una conversación', back: '← Chats',
       botToggle: 'Bot on/off', takeBotTitle: 'Devolver la conversación al bot', close: 'Cerrar',
       replyPh: 'Escribí la respuesta como agente…', send: 'Enviar', now: 'ahora', min: 'min', h: 'h',
@@ -292,7 +297,8 @@
       aNoSignature: 'Signature is per agent account; sign in as an agent to edit it.',
       tTimers: 'Timers', tIdleMin: 'Follow-up when the visitor goes quiet (minutes, 0 = off)', tIdleMsg: 'Follow-up message',
       tPendingMin: 'Unanswered pending reminder (minutes, 0 = off)', tCloseDays: 'Auto-close inactive conversations (days, 0 = off)',
-      tTimersHint: 'Checked every minute. The pending reminder uses the webhook from Notifications.',
+      tTimersHint: 'Checked every minute. The follow-up goes out after the last bot message (bot on) or the last agent message. The pending reminder uses the webhook from Notifications.',
+      tPrev: 'Preview: what the visitor sees', tNoMsg: '(no message)',
       aSubmenu: 'Submenu', aAddSub: '+ Sub-option', aSubPrompt: 'Submenu prompt', pickConv: 'Pick a conversation', back: '← Chats',
       botToggle: 'Bot on/off', takeBotTitle: 'Hand the conversation back to the bot', close: 'Close',
       replyPh: 'Write your reply as an agent…', send: 'Send', now: 'just now', min: 'min', h: 'h',
@@ -1044,6 +1050,7 @@
     var pTimers = '<div class="sec"><h4>' + t2('tTimers') + '</h4>' +
       '<label class="fld">' + t2('tIdleMin') + '<input id="f_t_idle_min" type="number" min="0" step="1" value="' + esc(idleMin) + '"></label>' +
       '<label class="fld">' + t2('tIdleMsg') + '<input id="f_t_idle_msg" type="text" value="' + esc(tm.idle_message || '') + '"></label>' +
+      '<div class="tm-prev"><span class="tm-prev-l">' + t2('tPrev') + '</span><div class="tm-bubble" id="tmPreview"></div></div>' +
       '<label class="fld">' + t2('tPendingMin') + '<input id="f_t_pending_min" type="number" min="0" step="1" value="' + esc(tm.pending_minutes || 0) + '"></label>' +
       '<label class="fld">' + t2('tCloseDays') + '<input id="f_t_close_days" type="number" min="0" step="1" value="' + esc(tm.autoclose_days || 0) + '"></label>' +
       '<div class="hint">' + t2('tTimersHint') + '</div></div>';
@@ -1086,6 +1093,17 @@
     var cl = document.getElementById('cannedList');
     (automCanned || []).forEach(function (c) { cl.appendChild(cannedRowEl(c)); });
     document.getElementById('addCanned').addEventListener('click', function () { cl.appendChild(cannedRowEl({})); });
+
+    var tmMsg = document.getElementById('f_t_idle_msg');
+    var tmPrev = document.getElementById('tmPreview');
+    function updTmPrev() {
+      if (!tmPrev) return;
+      var v = tmMsg ? tmMsg.value.trim() : '';
+      tmPrev.textContent = v || t2('tNoMsg');
+      tmPrev.className = 'tm-bubble' + (v ? '' : ' tm-empty');
+    }
+    if (tmMsg) tmMsg.addEventListener('input', updTmPrev);
+    updTmPrev();
 
     var ck = document.getElementById('copyKey');
     if (ck) ck.addEventListener('click', function () { copyText(ck, (automSite && automSite.site_key) || ''); });

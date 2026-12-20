@@ -245,7 +245,7 @@ Per site in **⚙ → Temporizadores** (`chat_sites.timers`); all three are in *
 
 | Setting | What it does |
 |---|---|
-| `idle_minutes` + `idle_message` | bot on, visitor quiet for N minutes after the last bot message → the bot sends the follow-up once (tag `followup`) · legacy `idle_hours` still read (×60) |
+| `idle_minutes` + `idle_message` | visitor quiet for N minutes after the last **bot** message (bot on) or **agent** message → the follow-up is sent once (tag `followup`) · legacy `idle_hours` still read (×60) |
 | `pending_minutes` | conversation waiting for a human for N minutes → the webhook fires again as `chatlite.reminder` (tag `reminded`) |
 | `autoclose_days` | nothing for N days → status `closed` (tag `auto-closed`) |
 

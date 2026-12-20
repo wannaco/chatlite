@@ -100,6 +100,9 @@ function addMessage(conv, role, body, options) {
     // a new visitor message restarts the timed rules for this conversation
     conv.set("followup_sent", "");
     conv.set("reminder_sent", "");
+  } else if (role === "agent") {
+    // an agent reply restarts the idle follow-up (it fires again if they go quiet)
+    conv.set("followup_sent", "");
   }
   $app.save(conv);
 
@@ -492,12 +495,15 @@ function runTimers() {
       var age = now - lastAt;
 
       // 1. idle follow-up (minutes; legacy idle_hours is still honoured)
+      //    fires when the visitor goes quiet after the last BOT message (bot still on)
+      //    or after the last AGENT message (human took over)
       var idleMin = t.idle_minutes;
       if ((idleMin === undefined || idleMin === null) && t.idle_hours > 0) idleMin = t.idle_hours * 60;
-      if (idleMin > 0 && t.idle_message && conv.getBool("bot") &&
-          !conv.getString("followup_sent") && age > idleMin * 60 * 1000) {
+      if (idleMin > 0 && t.idle_message && !conv.getString("followup_sent") &&
+          age > idleMin * 60 * 1000) {
         var last = lastMessage(conv.id);
-        if (last && last.getString("role") === "bot") {
+        var lastRole = last ? last.getString("role") : "";
+        if ((lastRole === "bot" && conv.getBool("bot")) || lastRole === "agent") {
           addMessage(conv, "bot", t.idle_message);
           conv.set("followup_sent", new Date(now).toISOString());
           $app.save(conv);
