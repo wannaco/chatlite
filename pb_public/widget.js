@@ -327,11 +327,28 @@
       localStorage.setItem(CAMP_SEEN_KEY, JSON.stringify(a));
     } catch (e) {}
   }
-  function campEvent(id, type) {
+  function campEvent(id, type, action, cb) {
     try {
-      post('/api/chat/campaign/event', { site_key: SITE_KEY, id: id, type: type, token: state.token || null })
+      post('/api/chat/campaign/event', { site_key: SITE_KEY, id: id, type: type, token: state.token || null, action: action || 'chat' })
+        .then(function () { if (typeof cb === 'function') cb(); })
         .catch(function () {});
     } catch (e) {}
+  }
+  // wait for the session token (open() creates it asynchronously on a first visit)
+  function ensureToken(cb) {
+    if (state.token) { cb(state.token); return; }
+    var tries = 0;
+    var iv = setInterval(function () {
+      if (state.token) { clearInterval(iv); cb(state.token); }
+      else if (++tries > 50) clearInterval(iv);
+    }, 150);
+  }
+  function refreshMessages() {
+    if (!state.token) return;
+    fetch(API + '/api/chat/messages?token=' + encodeURIComponent(state.token))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.messages) { state.messages = d.messages; renderMessages(); } })
+      .catch(function () {});
   }
   function showCampaign(c) {
     if (!c || !c.id || state.open) return;
@@ -360,11 +377,16 @@
     var id = cta.getAttribute('data-id'), act = cta.getAttribute('data-action');
     var url = cta.getAttribute('data-url'), pre = cta.getAttribute('data-prefill');
     campEl.style.display = 'none';
-    campEvent(id, 'click');
     if (act === 'link') {
+      campEvent(id, 'click', 'link');
       if (url) window.open(url, '_blank', 'noopener');
     } else {
       open();
+      ensureToken(function () {
+        // records the click + tags the conversation with the campaign and puts
+        // the campaign message in the thread (like Chatwoot), then refresh
+        campEvent(id, 'click', 'chat', function () { setTimeout(refreshMessages, 250); });
+      });
       if (pre) { input.value = pre; input.focus(); }
     }
   });
