@@ -176,3 +176,35 @@ cronAdd("chatlite_timers", "* * * * *", (e) => {
   var h = require(__hooks + "/utils.js");
   h.runTimers();
 });
+
+// ── campaigns (popup shown by the widget on matching pages) ────────────────
+
+routerAdd("POST", "/api/chat/campaign", (e) => {
+  var h = require(__hooks + "/utils.js");
+  var c = require(__hooks + "/campaigns.js");
+  var body = e.requestInfo().body || {};
+  var site = h.siteByKey(body.site_key);
+  if (!site) return e.json(404, { error: "unknown_site" });
+  if (site.getBool("enabled") === false) return e.json(403, { error: "site_disabled" });
+
+  var visitor = body.token ? h.visitorByToken(body.token) : null;
+  var seen = [];
+  if (body.seen && body.seen.length) {
+    for (var i = 0; i < body.seen.length && i < 100; i++) seen.push(toString(body.seen[i]));
+  }
+  var campaign = c.pick(site.id, toString(body.url || ""), seen, visitor);
+  return e.json(200, { campaign: campaign });
+});
+
+routerAdd("POST", "/api/chat/campaign/event", (e) => {
+  var h = require(__hooks + "/utils.js");
+  var c = require(__hooks + "/campaigns.js");
+  var body = e.requestInfo().body || {};
+  var site = h.siteByKey(body.site_key);
+  if (!site) return e.json(404, { error: "unknown_site" });
+  var visitor = body.token ? h.visitorByToken(body.token) : null;
+  var type = toString(body.type || "impression");
+  if (type !== "impression" && type !== "click") return e.json(400, { error: "bad_type" });
+  var ok = c.recordEvent(site.id, toString(body.id || ""), type, visitor);
+  return e.json(200, { ok: ok });
+});

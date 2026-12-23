@@ -182,6 +182,7 @@
       <div style="display:flex;gap:6px">
         <button class="logout" id="notifBtn" title="Desktop notifications">🔕</button>
         <button class="logout" id="langBtn" title="ES / EN">ES</button>
+        <button class="logout" id="openCamps" data-i18n-title="cpTitle" title="Campañas">📣</button>
         <button class="logout" id="openAutom" data-i18n-title="automations" title="Automatizaciones">⚙</button>
         <button class="logout" id="logout" data-i18n="logout">Salir</button>
       </div>
@@ -246,6 +247,23 @@
   </div>
 </div>
 
+<div id="camps" class="modal">
+  <div class="modal-card" style="width:min(860px,100%)">
+    <div class="modal-head">
+      <b data-i18n="cpTitle">Campañas</b>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="logout" id="campAdd" data-i18n="cpAdd">+ Nueva campaña</button>
+        <button type="button" class="logout" id="campsClose" data-i18n="close">Cerrar</button>
+      </div>
+    </div>
+    <div class="modal-body" id="campsBody"></div>
+    <div class="modal-foot">
+      <span id="campsMsg" class="dim"></span>
+      <button type="button" id="campsSave" class="btn-primary" data-i18n="save">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <script src="/demo-config.js"></script>
 <script>
 (function () {
@@ -300,6 +318,12 @@
       aRemove: 'Quitar', aLang: 'Idioma del widget', and: 'a', noSite: 'No hay sitio configurado',
       aMenu: 'Menú (botones)', aMenuPrompt: 'Pregunta del menú', aAddMenu: '+ Agregar opción', aMenuLabel: 'Texto del botón', aMenuHandoff: 'Pasar a humano', aMenuLink: 'Enlace (opcional, se muestra como tarjeta)',
       internalNote: 'Nota interna', signOn: 'Firma', noteLabel: 'Nota interna', allSites: 'Todos los sitios', cannedPh: 'Plantillas…',
+      cpTitle: 'Campañas', cpAdd: '+ Nueva campaña', cpEmpty: 'Sin campañas todavía', cpName: 'Nombre', cpEnabled: 'Activa',
+      cpWhen: 'Desde / hasta (opcional)', cpDelay: 'Segundos en la página', cpUrls: 'URLs (vacío = cualquier página)',
+      cpContains: 'contiene', cpEquals: 'igual a', cpAddUrl: '+ regla', cpMsg: 'Mensaje', cpImage: 'Imagen (URL, opcional)',
+      cpCtaLabel: 'Texto del botón', cpCtaAction: 'Al hacer clic', cpCtaChat: 'Abrir chat con texto', cpCtaLink: 'Abrir un enlace',
+      cpPrefill: 'Texto prellenado en el chat', cpCtaUrl: 'URL del enlace', cpOnce: 'Solo una vez por visitante',
+      cpStats: 'Impresiones / clics', cpDel: 'Eliminar',
       newSiteOpt: '＋ Nuevo sitio…', newSiteName: 'Nombre del sitio:', newSiteKey: 'site_key (se usa en el widget):', newSiteGreeting: '¡Hola! 👋 ¿En qué te podemos ayudar?', aCanned: 'Respuestas rápidas', aAddCanned: '+ Agregar respuesta', aCannedBody: 'Texto de la respuesta', aCannedShortcut: 'Atajo (precio…)', aSignature: 'Mi firma',
       loadErr: 'No se pudo cargar: ', d0: 'Domingo', d1: 'Lunes', d2: 'Martes', d3: 'Miércoles', d4: 'Jueves', d5: 'Viernes', d6: 'Sábado'
     },
@@ -330,6 +354,12 @@
       aRemove: 'Remove', aLang: 'Widget language', and: 'to', noSite: 'No site configured',
       aMenu: 'Menu (buttons)', aMenuPrompt: 'Menu prompt', aAddMenu: '+ Add option', aMenuLabel: 'Button label', aMenuHandoff: 'Hand off to human', aMenuLink: 'Link (optional, shows as a card)',
       internalNote: 'Internal note', signOn: 'Signature', noteLabel: 'Internal note', allSites: 'All sites', cannedPh: 'Canned replies…',
+      cpTitle: 'Campaigns', cpAdd: '+ New campaign', cpEmpty: 'No campaigns yet', cpName: 'Name', cpEnabled: 'Enabled',
+      cpWhen: 'From / to (optional)', cpDelay: 'Seconds on the page', cpUrls: 'URLs (empty = any page)',
+      cpContains: 'contains', cpEquals: 'equals', cpAddUrl: '+ rule', cpMsg: 'Message', cpImage: 'Image (URL, optional)',
+      cpCtaLabel: 'Button label', cpCtaAction: 'On click', cpCtaChat: 'Open chat with text', cpCtaLink: 'Open a link',
+      cpPrefill: 'Text prefilled in the chat', cpCtaUrl: 'Link URL', cpOnce: 'Only once per visitor',
+      cpStats: 'Impressions / clicks', cpDel: 'Delete',
       newSiteOpt: '＋ New site…', newSiteName: 'Site name:', newSiteKey: 'site_key (used in the widget):', newSiteGreeting: 'Hi! 👋 How can we help?', aCanned: 'Canned replies', aAddCanned: '+ Add reply', aCannedBody: 'Reply text', aCannedShortcut: 'Shortcut (pricing…)', aSignature: 'My signature',
       loadErr: 'Could not load: ', d0: 'Sunday', d1: 'Monday', d2: 'Tuesday', d3: 'Wednesday', d4: 'Thursday', d5: 'Friday', d6: 'Saturday'
     }
@@ -1286,6 +1316,132 @@
       .catch(function (e) { document.getElementById('automMsg').textContent = 'Error: ' + JSON.stringify(e.data || e); });
   }
 
+  // ── campaigns (popup shown by the widget on matching pages) ──────────────
+  var campList = [];
+  var campSite = null;
+
+  function localInput(s) {
+    if (!s) return '';
+    var d = new Date(String(s).replace(' ', 'T'));
+    if (isNaN(d.getTime())) return '';
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function isoOrNull(v) {
+    if (!v) return null;
+    var d = new Date(v);
+    return isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  function urlRuleRow(r) {
+    r = r || { mode: 'contains', value: '' };
+    var div = document.createElement('div');
+    div.className = 'urow';
+    div.style.cssText = 'display:flex;gap:6px;margin-bottom:6px';
+    div.innerHTML =
+      '<select class="u_mode" style="max-width:130px"><option value="contains">' + t2('cpContains') + '</option><option value="equals">' + t2('cpEquals') + '</option></select>' +
+      '<input class="u_val" placeholder="/precios" value="' + esc(r.value || '') + '" style="flex:1">' +
+      '<button type="button" class="logout u_del">×</button>';
+    div.querySelector('.u_mode').value = (r.mode === 'equals') ? 'equals' : 'contains';
+    div.querySelector('.u_del').addEventListener('click', function () { div.remove(); });
+    return div;
+  }
+  function campaignEl(c) {
+    c = c || {};
+    var div = document.createElement('div');
+    div.className = 'rule camp';
+    if (c.id) div.setAttribute('data-id', c.id);
+    div.innerHTML =
+      '<div class="rowline"><input class="c_name" placeholder="' + t2('cpName') + '" value="' + esc(c.name || '') + '">' +
+      '<label class="chk"><input type="checkbox" class="c_enabled"' + (c.enabled ? ' checked' : '') + '> ' + t2('cpEnabled') + '</label>' +
+      '<button type="button" class="logout c_del">' + t2('cpDel') + '</button></div>' +
+      '<div class="rowline"><span class="dim">' + t2('cpWhen') + '</span>' +
+      '<input type="datetime-local" class="c_start" value="' + localInput(c.start_at) + '">' +
+      '<input type="datetime-local" class="c_end" value="' + localInput(c.end_at) + '">' +
+      '<span class="dim">' + t2('cpDelay') + '</span><input type="number" min="0" class="c_delay" style="max-width:84px" value="' + (c.delay_seconds || 0) + '"></div>' +
+      '<div class="dim">' + t2('cpUrls') + '</div><div class="c_urls"></div>' +
+      '<button type="button" class="logout c_addurl">' + t2('cpAddUrl') + '</button>' +
+      '<textarea class="c_msg" placeholder="' + t2('cpMsg') + '">' + esc(c.message || '') + '</textarea>' +
+      '<div class="rowline"><input class="c_image" placeholder="' + t2('cpImage') + '" value="' + esc(c.image || '') + '"></div>' +
+      '<div class="rowline"><input class="c_cta_label" placeholder="' + t2('cpCtaLabel') + '" value="' + esc(c.cta_label || '') + '">' +
+      '<select class="c_cta_action" style="max-width:200px"><option value="chat">' + t2('cpCtaChat') + '</option><option value="link">' + t2('cpCtaLink') + '</option></select></div>' +
+      '<div class="rowline"><input class="c_prefill" placeholder="' + t2('cpPrefill') + '" value="' + esc(c.prefill || '') + '"></div>' +
+      '<div class="rowline"><input class="c_cta_url" placeholder="' + t2('cpCtaUrl') + '" value="' + esc(c.cta_url || '') + '"></div>' +
+      '<div class="rowline"><label class="chk"><input type="checkbox" class="c_once"' + (c.once_per_visitor ? ' checked' : '') + '> ' + t2('cpOnce') + '</label>' +
+      '<span class="dim c_stats">' + t2('cpStats') + ': ' + (c.impressions || 0) + ' / ' + (c.clicks || 0) + '</span></div>';
+    div.querySelector('.c_cta_action').value = (c.cta_action === 'link') ? 'link' : 'chat';
+    var urls = div.querySelector('.c_urls');
+    var rules = c.url_rules || [];
+    if (typeof rules === 'string') { try { rules = JSON.parse(rules); } catch (e) { rules = []; } }
+    (rules || []).forEach(function (r) { urls.appendChild(urlRuleRow(r)); });
+    div.querySelector('.c_addurl').addEventListener('click', function () { urls.appendChild(urlRuleRow({})); });
+    div.querySelector('.c_del').addEventListener('click', function () { div.remove(); });
+    return div;
+  }
+  function renderCamps() {
+    var body = document.getElementById('campsBody');
+    body.innerHTML = campList.length ? '' : '<div class="dim">' + t2('cpEmpty') + '</div>';
+    campList.forEach(function (c) { body.appendChild(campaignEl(c)); });
+  }
+  function loadCamps() {
+    var q = '/api/collections/chat_sites/records?perPage=1';
+    if (siteFilter !== 'all') q += '&filter=' + encodeURIComponent("id='" + siteFilter + "'");
+    return api('GET', q).then(function (d) {
+      campSite = (d.items || [])[0];
+      if (!campSite) { alert(t2('noSite')); return; }
+      return api('GET', '/api/collections/chat_campaigns/records?perPage=100&sort=-created&filter=' +
+        encodeURIComponent("site='" + campSite.id + "'")).then(function (r) {
+        campList = r.items || [];
+        renderCamps();
+        document.getElementById('campsMsg').textContent = '';
+        document.getElementById('camps').classList.add('on');
+      });
+    });
+  }
+  function saveCamps() {
+    if (!campSite) return;
+    var msg = document.getElementById('campsMsg');
+    msg.textContent = t2('saving');
+    var blocks = Array.prototype.slice.call(document.querySelectorAll('#campsBody .camp'));
+    var keep = {};
+    var ops = [];
+    blocks.forEach(function (div) {
+      var id = div.getAttribute('data-id') || '';
+      var rec = {
+        site: campSite.id,
+        name: div.querySelector('.c_name').value.trim(),
+        enabled: div.querySelector('.c_enabled').checked,
+        start_at: isoOrNull(div.querySelector('.c_start').value),
+        end_at: isoOrNull(div.querySelector('.c_end').value),
+        url_rules: Array.prototype.map.call(div.querySelectorAll('.c_urls .urow'), function (row) {
+          var v = row.querySelector('.u_val').value.trim();
+          return v ? { mode: row.querySelector('.u_mode').value, value: v } : null;
+        }).filter(function (x) { return x; }),
+        delay_seconds: parseFloat(div.querySelector('.c_delay').value) || 0,
+        message: div.querySelector('.c_msg').value.trim(),
+        image: div.querySelector('.c_image').value.trim(),
+        cta_label: div.querySelector('.c_cta_label').value.trim(),
+        cta_action: div.querySelector('.c_cta_action').value,
+        prefill: div.querySelector('.c_prefill').value.trim(),
+        cta_url: div.querySelector('.c_cta_url').value.trim(),
+        once_per_visitor: div.querySelector('.c_once').checked
+      };
+      if (!rec.name || !rec.message) return;
+      if (id) { keep[id] = 1; ops.push(api('PATCH', '/api/collections/chat_campaigns/records/' + id, rec)); }
+      else ops.push(api('POST', '/api/collections/chat_campaigns/records', rec));
+    });
+    var dels = campList.filter(function (c) { return !keep[c.id]; }).map(function (c) {
+      return api('DELETE', '/api/collections/chat_campaigns/records/' + c.id).catch(function () {});
+    });
+    Promise.all(dels.concat(ops)).then(function () {
+      return api('GET', '/api/collections/chat_campaigns/records?perPage=100&sort=-created&filter=' +
+        encodeURIComponent("site='" + campSite.id + "'"));
+    }).then(function (r) {
+      campList = (r && r.items) || [];
+      renderCamps();
+      msg.textContent = t2('saved');
+    }).catch(function (e) { msg.textContent = 'Error: ' + JSON.stringify((e && e.data) || e); });
+  }
+
   function toggleLang() {
     LANG = (LANG === 'es') ? 'en' : 'es';
     try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
@@ -1296,6 +1452,16 @@
   document.getElementById('langBtnLogin').addEventListener('click', toggleLang);
   applyI18n();
 
+  document.getElementById('openCamps').addEventListener('click', function () {
+    loadCamps().catch(function (e) { alert(t2('loadErr') + JSON.stringify((e && e.data) || e)); });
+  });
+  document.getElementById('campsClose').addEventListener('click', function () { document.getElementById('camps').classList.remove('on'); });
+  document.getElementById('campsSave').addEventListener('click', saveCamps);
+  document.getElementById('campAdd').addEventListener('click', function () {
+    var b = document.getElementById('campsBody');
+    if (!b.querySelector('.camp')) b.innerHTML = '';
+    b.appendChild(campaignEl({ enabled: true, delay_seconds: 5, cta_action: 'chat', once_per_visitor: true }));
+  });
   document.getElementById('openAutom').addEventListener('click', openAutom);
   document.getElementById('automClose').addEventListener('click', function () { document.getElementById('autom').classList.remove('on'); });
   document.getElementById('automSave').addEventListener('click', saveAutom);
