@@ -63,9 +63,9 @@
   .unread { background:var(--bad); color:#fff; border-radius:999px; font-size:11px; font-weight:700; padding:1px 7px; }
   .filters select { flex:1; min-width:0; background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:7px; padding:5px 6px; font-size:12px; outline:none; }
   .thread-head select { background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:7px; padding:4px 6px; font-size:12px; outline:none; max-width:170px; }
-  .reply-bar { display:flex; gap:12px; align-items:center; padding:8px 16px 0; background:var(--panel); font-size:12px; flex-wrap:wrap; }
-  .reply-bar select { background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:7px; padding:4px 6px; font-size:12px; outline:none; max-width:220px; }
   .reply { position:relative; }
+  .reply-bar { display:flex; gap:12px; align-items:center; padding-top:8px; border-top:1px solid var(--line); font-size:12px; flex-wrap:wrap; }
+  .reply-bar select { background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:7px; padding:4px 6px; font-size:12px; outline:none; max-width:220px; }
   .canned-suggest { position:absolute; left:12px; right:12px; bottom:100%; background:var(--panel); border:1px solid var(--line); border-radius:10px; margin-bottom:6px; max-height:220px; overflow-y:auto; box-shadow:0 8px 24px rgba(0,0,0,.45); display:none; z-index:5; }
   .canned-suggest.on { display:block; }
   .canned-suggest .cs-item { padding:8px 12px; cursor:pointer; display:flex; gap:10px; align-items:baseline; font-size:13px; }
@@ -90,11 +90,10 @@
   .bubble.agent { align-self:flex-end; background:rgba(0,153,229,.22); border:1px solid rgba(0,153,229,.5); border-bottom-right-radius:4px; }
   .bubble .r { display:block; font-size:10.5px; color:var(--dim); margin-top:3px; }
 
-  .reply { border-top:1px solid var(--line); padding:12px 16px; display:flex; align-items:flex-end; gap:10px; background:var(--panel); }
-  .reply textarea { flex:1; resize:none; height:46px; min-height:46px; max-height:40vh; overflow-y:hidden; background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:9px; padding:10px 12px; font:inherit; outline:none; }
-  .reply textarea:focus { border-color:var(--accent); }
-  .reply button { background:var(--accent); border:0; color:#fff; font-weight:600; border-radius:9px; padding:0 18px; min-height:46px; }
-  .reply .hint { align-self:center; color:var(--dim); font-size:11.5px; }
+  .reply { margin:8px 12px 12px; padding:10px 12px 8px; background:var(--ink); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; gap:4px; }
+  .reply:focus-within { border-color:var(--accent); }
+  .reply textarea { width:100%; resize:none; min-height:72px; max-height:40vh; overflow-y:auto; background:transparent; border:0; color:var(--text); padding:2px 0; font:inherit; outline:none; }
+  .reply button[type=submit] { margin-left:auto; background:var(--accent); border:0; color:#fff; font-weight:600; border-radius:9px; padding:0 18px; min-height:40px; }
 
   .back-btn { display:none; background:none; border:1px solid var(--line); color:var(--dim); border-radius:7px; padding:5px 10px; font-size:12px; }
   .back-btn:hover { color:var(--text); border-color:var(--accent); }
@@ -145,12 +144,12 @@
     .thread-head { padding:11px 14px; gap:8px; }
     .thread-head .sub { display:none; }
     .bubble { max-width:88%; }
-    .reply { padding:10px; padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px)); }
+    .reply { margin:8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding:10px 10px 8px; }
     .canned-suggest { left:8px; right:8px; }
     .canned-suggest .cs-item { padding:12px 14px; font-size:14px; min-height:44px; align-items:center; }
     .canned-suggest .cs-key { font-size:14px; }
-    .reply textarea { font-size:16px; height:48px; min-height:48px; padding:12px; }
-    .reply button { padding:0 14px; min-height:48px; }
+    .reply textarea { font-size:16px; min-height:104px; }
+    .reply button[type=submit] { padding:0 16px; min-height:44px; }
   }
 </style>
 </head>
@@ -210,15 +209,15 @@
         <button id="closeConv" data-i18n="close">Cerrar</button>
       </div>
       <div id="thread"></div>
-      <div class="reply-bar">
-        <label class="chk"><input type="checkbox" id="internalNote"> <span data-i18n="internalNote">Nota interna</span></label>
-        <label class="chk"><input type="checkbox" id="signOn" checked> <span data-i18n="signOn">Firma</span></label>
-        <select id="cannedSel"><option value="">Plantillas…</option></select>
-      </div>
       <form class="reply" id="replyForm">
         <div class="canned-suggest" id="cannedSuggest"></div>
-        <textarea id="replyText" rows="1" enterkeyhint="send" placeholder="Escribí la respuesta como agente…" data-i18n-placeholder="replyPh"></textarea>
-        <button type="submit" data-i18n="send">Enviar</button>
+        <textarea id="replyText" rows="2" enterkeyhint="send" placeholder="Write your reply…" data-i18n-placeholder="replyPh"></textarea>
+        <div class="reply-bar">
+          <label class="chk"><input type="checkbox" id="internalNote"> <span data-i18n="internalNote">Internal note</span></label>
+          <label class="chk"><input type="checkbox" id="signOn" checked> <span data-i18n="signOn">Signature</span></label>
+          <select id="cannedSel"><option value="">Canned replies…</option></select>
+          <button type="submit" data-i18n="send">Send</button>
+        </div>
       </form>
     </div>
   </main>
@@ -282,7 +281,7 @@
       tPrev: 'Vista previa: lo que ve el visitante', tNoMsg: '(sin mensaje)',
       aSubmenu: 'Submenú', aAddSub: '+ Sub-opción', aSubPrompt: 'Pregunta del submenú', pickConv: 'Elegí una conversación', back: '← Chats',
       botToggle: 'Bot on/off', takeBotTitle: 'Devolver la conversación al bot', close: 'Cerrar',
-      replyPh: 'Escribí la respuesta como agente…', send: 'Enviar', now: 'ahora', min: 'min', h: 'h',
+      replyPh: 'Escribí tu respuesta… (Shift+Enter = nueva línea, / = respuestas rápidas)', send: 'Enviar', now: 'ahora', min: 'min', h: 'h',
       noConvs: 'Sin conversaciones', visitor: 'Visitante', agent: 'Agente', bot: 'Bot',
       botOn: 'bot activo', human: 'humano', closed: 'cerrada', botActive: 'Bot: activo', botOff: 'Bot: apagado (humano)',
       sendErr: 'No se pudo enviar: ',
@@ -312,7 +311,7 @@
       tPrev: 'Preview: what the visitor sees', tNoMsg: '(no message)',
       aSubmenu: 'Submenu', aAddSub: '+ Sub-option', aSubPrompt: 'Submenu prompt', pickConv: 'Pick a conversation', back: '← Chats',
       botToggle: 'Bot on/off', takeBotTitle: 'Hand the conversation back to the bot', close: 'Close',
-      replyPh: 'Write your reply as an agent…', send: 'Send', now: 'just now', min: 'min', h: 'h',
+      replyPh: 'Write your reply… (Shift+Enter = new line, / = canned replies)', send: 'Send', now: 'just now', min: 'min', h: 'h',
       noConvs: 'No conversations', visitor: 'Visitor', agent: 'Agent', bot: 'Bot',
       botOn: 'bot on', human: 'human', closed: 'closed', botActive: 'Bot: on', botOff: 'Bot: off (human)',
       sendErr: 'Could not send: ',
@@ -618,7 +617,7 @@
     if (!ta) return;
     ta.style.height = 'auto';
     var max = Math.round((window.innerHeight || 800) * 0.4);
-    var need = ta.scrollHeight + 2;          // +2px for the 1px top/bottom border
+    var need = ta.scrollHeight + (ta.offsetHeight - ta.clientHeight);   // + any border
     ta.style.height = Math.min(need, max) + 'px';
     ta.style.overflowY = need > max ? 'auto' : 'hidden';
   }
