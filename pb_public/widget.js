@@ -92,7 +92,15 @@
     '.cl-note{font-size:11px;color:#8b98a5;text-align:center}',
     '.cl-opts{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:2px 0 6px}',
     '.cl-opt{background:#fff;border:1px solid var(--cl-accent,#0099e5);color:var(--cl-accent,#0099e5);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;text-align:left}',
-    '.cl-opt:hover{background:var(--cl-accent,#0099e5);color:#fff}'
+    '.cl-opt:hover{background:var(--cl-accent,#0099e5);color:#fff}',
+    '.cl-cards{display:flex;flex-direction:column;gap:6px;margin:2px 0 6px;width:82%;max-width:300px}',
+    '.cl-card{display:block;background:#fff;border:1px solid #e3e6ea;border-radius:12px;overflow:hidden;text-decoration:none;color:#101318;box-shadow:0 1px 2px rgba(0,0,0,.05)}',
+    '.cl-card:hover{border-color:var(--cl-accent,#0099e5)}',
+    '.cl-card img{display:block;width:100%;height:128px;object-fit:cover;background:#eef1f4}',
+    '.cl-card-b{padding:8px 10px}',
+    '.cl-card-t{font-size:13px;font-weight:600;line-height:1.3;max-height:2.6em;overflow:hidden}',
+    '.cl-card-d{font-size:12px;color:#5b6673;line-height:1.35;margin-top:2px;max-height:2.7em;overflow:hidden}',
+    '.cl-card-u{font-size:11px;color:#8b98a5;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
   ].join('');
   var style = document.createElement('style');
   style.textContent = css;
@@ -173,6 +181,21 @@
       var m = state.messages[i];
       var role = m.role === 'visitor' ? 'visitor' : (m.role === 'agent' ? 'agent' : 'bot');
       html += '<div class="cl-msg cl-' + role + '">' + escapeHtml(m.body) + '</div>';
+      if (m.cards && m.cards.length) {
+        html += '<div class="cl-cards">';
+        for (var ci = 0; ci < m.cards.length; ci++) {
+          var c = m.cards[ci] || {};
+          if (!c.url) continue;
+          html += '<a class="cl-card" href="' + escapeHtml(c.url) + '" target="_blank" rel="noopener noreferrer">';
+          if (c.image) html += '<img src="' + escapeHtml(c.image) + '" alt="" loading="lazy">';
+          html += '<div class="cl-card-b">';
+          if (c.title) html += '<div class="cl-card-t">' + escapeHtml(c.title) + '</div>';
+          if (c.description) html += '<div class="cl-card-d">' + escapeHtml(c.description) + '</div>';
+          if (c.domain) html += '<div class="cl-card-u">' + escapeHtml(c.domain) + '</div>';
+          html += '</div></a>';
+        }
+        html += '</div>';
+      }
       if (i === lastOpt && i === state.messages.length - 1 && m.options && m.options.length) {
         html += '<div class="cl-opts">';
         for (var j = 0; j < m.options.length; j++) {
