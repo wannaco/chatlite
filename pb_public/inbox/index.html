@@ -90,10 +90,10 @@
   .bubble.agent { align-self:flex-end; background:rgba(0,153,229,.22); border:1px solid rgba(0,153,229,.5); border-bottom-right-radius:4px; }
   .bubble .r { display:block; font-size:10.5px; color:var(--dim); margin-top:3px; }
 
-  .reply { border-top:1px solid var(--line); padding:12px 16px; display:flex; gap:10px; background:var(--panel); }
-  .reply textarea { flex:1; resize:none; height:46px; background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:9px; padding:10px 12px; font:inherit; outline:none; }
+  .reply { border-top:1px solid var(--line); padding:12px 16px; display:flex; align-items:flex-end; gap:10px; background:var(--panel); }
+  .reply textarea { flex:1; resize:none; height:46px; min-height:46px; max-height:40vh; overflow-y:hidden; background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:9px; padding:10px 12px; font:inherit; outline:none; }
   .reply textarea:focus { border-color:var(--accent); }
-  .reply button { background:var(--accent); border:0; color:#fff; font-weight:600; border-radius:9px; padding:0 18px; }
+  .reply button { background:var(--accent); border:0; color:#fff; font-weight:600; border-radius:9px; padding:0 18px; min-height:46px; }
   .reply .hint { align-self:center; color:var(--dim); font-size:11.5px; }
 
   .back-btn { display:none; background:none; border:1px solid var(--line); color:var(--dim); border-radius:7px; padding:5px 10px; font-size:12px; }
@@ -149,8 +149,8 @@
     .canned-suggest { left:8px; right:8px; }
     .canned-suggest .cs-item { padding:12px 14px; font-size:14px; min-height:44px; align-items:center; }
     .canned-suggest .cs-key { font-size:14px; }
-    .reply textarea { font-size:16px; height:44px; }
-    .reply button { padding:0 14px; }
+    .reply textarea { font-size:16px; height:48px; min-height:48px; padding:12px; }
+    .reply button { padding:0 14px; min-height:48px; }
   }
 </style>
 </head>
@@ -217,7 +217,7 @@
       </div>
       <form class="reply" id="replyForm">
         <div class="canned-suggest" id="cannedSuggest"></div>
-        <textarea id="replyText" placeholder="Escribí la respuesta como agente…" data-i18n-placeholder="replyPh"></textarea>
+        <textarea id="replyText" rows="1" enterkeyhint="send" placeholder="Escribí la respuesta como agente…" data-i18n-placeholder="replyPh"></textarea>
         <button type="submit" data-i18n="send">Enviar</button>
       </form>
     </div>
@@ -611,6 +611,25 @@
     api('PATCH', '/api/collections/chat_conversations/records/' + sel.id, { assignee: this.value })
       .then(function (c) { Object.assign(sel, c); renderList(); });
   });
+  // ── reply box: auto-grow up to 40% of the viewport, then scroll ───────
+  // Chatwoot-style: the box starts one line tall and grows as you type,
+  // capped so the thread stays visible; past the cap it scrolls internally.
+  function autoGrow(ta) {
+    if (!ta) return;
+    ta.style.height = 'auto';
+    var max = Math.round((window.innerHeight || 800) * 0.4);
+    var need = ta.scrollHeight + 2;          // +2px for the 1px top/bottom border
+    ta.style.height = Math.min(need, max) + 'px';
+    ta.style.overflowY = need > max ? 'auto' : 'hidden';
+  }
+  function resetReplyBox() {
+    var ta = document.getElementById('replyText');
+    if (!ta) return;
+    ta.style.height = '';
+    ta.style.overflowY = '';
+  }
+  window.addEventListener('resize', function () { autoGrow(document.getElementById('replyText')); });
+
   document.getElementById('cannedSel').addEventListener('change', function () {
     var cid = this.value;
     if (!cid) return;
@@ -619,6 +638,7 @@
       var ta = document.getElementById('replyText');
       ta.value = (ta.value ? ta.value + '\n' : '') + (c.body || '');
       ta.focus();
+      autoGrow(ta);
     }
     this.value = '';
   });
@@ -653,6 +673,7 @@
     ta.value = c.body || '';
     hideSuggest();
     ta.focus();
+    autoGrow(ta);
   }
   function onSuggestPick(ev) {
     var it = ev.target.closest('.cs-item');
@@ -665,19 +686,30 @@
   document.getElementById('replyText').addEventListener('input', function () {
     var m = this.value.match(/^\/(\S*)$/);
     if (m) renderSuggest(m[1]); else hideSuggest();
+    autoGrow(this);
   });
   document.getElementById('replyText').addEventListener('keydown', function (ev) {
     var el = document.getElementById('cannedSuggest');
-    if (!el || !el.classList.contains('on')) return;
-    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+    if (el && el.classList.contains('on')) {
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        suggIdx = (suggIdx + (ev.key === 'ArrowDown' ? 1 : -1) + suggItems.length) % suggItems.length;
+        Array.prototype.forEach.call(el.querySelectorAll('.cs-item'), function (x, i) { x.classList.toggle('sel', i === suggIdx); });
+      } else if (ev.key === 'Tab' || ev.key === 'Enter') {
+        ev.preventDefault();
+        pickSuggest(suggIdx);
+      } else if (ev.key === 'Escape') {
+        hideSuggest();
+      }
+      return;
+    }
+    // Enter sends, Shift+Enter starts a new line (Ctrl/⌘+Enter sends too) —
+    // the same as Chatwoot's reply box. Sending goes through the form.
+    if (ev.key === 'Enter' && (!ev.shiftKey || ev.ctrlKey || ev.metaKey)) {
       ev.preventDefault();
-      suggIdx = (suggIdx + (ev.key === 'ArrowDown' ? 1 : -1) + suggItems.length) % suggItems.length;
-      Array.prototype.forEach.call(el.querySelectorAll('.cs-item'), function (x, i) { x.classList.toggle('sel', i === suggIdx); });
-    } else if (ev.key === 'Tab' || ev.key === 'Enter') {
-      ev.preventDefault();
-      pickSuggest(suggIdx);
-    } else if (ev.key === 'Escape') {
-      hideSuggest();
+      var form = document.getElementById('replyForm');
+      if (form.requestSubmit) form.requestSubmit();
+      else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
     }
   });
 
@@ -701,6 +733,7 @@
     var internal = document.getElementById('internalNote').checked;
     var sign = document.getElementById('signOn').checked;
     ta.value = '';
+    resetReplyBox();
     api('POST', '/api/chat/agent-reply', {
       conversation: sel.id, text: text,
       agent: (me && (me.name || me.email)) || 'agent',

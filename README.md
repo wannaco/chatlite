@@ -92,6 +92,7 @@ Optional attributes:
 | What | Where |
 |---|---|
 | Answer a visitor | pick the conversation, type in the box, **Enviar** |
+| Send / new line | **Enter** sends · **Shift+Enter** starts a new line (Ctrl/⌘+Enter also sends). The box starts one line tall and grows with the text, up to 40% of the screen, then scrolls |
 | Pending queue | sidebar **Cola (N)** filter — conversations waiting for a human (visitor asked for a person, or wrote while the bot is off); an agent reply clears them |
 | Assign | agent dropdown in the thread header — the assignee shows as an avatar + name chip in the list, your own chats are tinted; filter *Todos / Míos / Sin asignar* |
 | Internal note (visitor never sees it) | tick **Nota interna** before sending |
