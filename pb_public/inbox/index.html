@@ -253,8 +253,19 @@
   });
   var TOKEN_KEY = 'chatlite_inbox_token';
   var LANG_KEY = 'chatlite_inbox_lang';
+  // Language: an explicit choice (the ES / EN button, remembered in localStorage)
+  // wins; otherwise follow the browser, so an English browser opens in English
+  // instead of the Spanish default. Anything that isn't English gets Spanish.
   var LANG = 'es';
-  try { LANG = localStorage.getItem(LANG_KEY) || 'es'; } catch (e) {}
+  try {
+    var stored = localStorage.getItem(LANG_KEY);
+    if (stored === 'es' || stored === 'en') {
+      LANG = stored;
+    } else {
+      var nav = (navigator.languages && navigator.languages[0]) || navigator.language || navigator.userLanguage || '';
+      LANG = String(nav).toLowerCase().indexOf('en') === 0 ? 'en' : 'es';
+    }
+  } catch (e) {}
   var I18N = {
     es: {
       loginSub: 'Entrá con tu cuenta de administrador de PocketBase.', signIn: 'Entrar', demoSignIn: 'Entrar con la cuenta demo',

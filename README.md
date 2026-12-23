@@ -10,7 +10,7 @@ One container. PocketBase (SQLite) inside. ~40–80 MB RAM instead of Chatwoot's
 - **Bot** — greeting, clickable menu buttons, keyword rules, business hours / away message, lead capture
 - **Notifications** — desktop notifications, plus webhooks to ntfy (phone push), Google Chat, Slack, Discord or n8n
 - **Multi-site** — one install serves several websites (each with its own `site_key`)
-- **Bilingual** — every widget and the inbox in English / Español
+- **Bilingual** — every widget and the inbox in English / Español. The inbox starts in the browser's language and the **ES / EN** button remembers your choice (per site, per browser)
 
 ---
 
