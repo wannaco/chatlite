@@ -556,6 +556,47 @@ function runTimers() {
   }
 }
 
+/**
+ * A campaign CTA was clicked: attach the campaign to the visitor's latest
+ * conversation (field + tag) and, for the "chat" CTA, drop the campaign message
+ * into the thread so the agent sees what the visitor reacted to — the way
+ * Chatwoot records a campaign on the conversation.
+ */
+function campaignClick(visitor, campaignId, action) {
+  var rec = null;
+  try { rec = $app.findRecordById("chat_campaigns", campaignId); } catch (err) { return null; }
+  var siteId = rec.getString("site");
+  if (!siteId) return null;
+
+  var conv = latestConversation(visitor.id);
+  if (!conv || conv.getString("status") === "closed") {
+    var site = null;
+    try { site = $app.findRecordById("chat_sites", siteId); } catch (err) {}
+    var ccol = $app.findCollectionByNameOrId("chat_conversations");
+    conv = new Record(ccol);
+    conv.set("site", siteId);
+    conv.set("visitor", visitor.id);
+    conv.set("status", "open");
+    conv.set("bot", site ? site.getBool("bot_enabled") : true);
+    conv.set("tags", "[]");
+    $app.save(conv);
+  }
+
+  conv.set("campaign", rec.getString("name") || campaignId);
+  $app.save(conv);
+  addTag(conv, "campaign");
+
+  if (action !== "link") {
+    var msg = rec.getString("message");
+    if (msg) {
+      var last = null;
+      try { last = lastMessage(conv.id); } catch (err) {}
+      if (!last || last.getString("body") !== msg) addMessage(conv, "bot", msg);
+    }
+  }
+  return conv;
+}
+
 module.exports = {
   siteByKey: siteByKey,
   visitorByToken: visitorByToken,
@@ -569,6 +610,7 @@ module.exports = {
   notifyWebhook: notifyWebhook,
   runAutomations: runAutomations,
   runTimers: runTimers,
+  campaignClick: campaignClick,
   readJSONField: readJSONField,
   siteNow: siteNow,
   getMenu: getMenu,

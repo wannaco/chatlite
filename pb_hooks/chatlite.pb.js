@@ -205,6 +205,10 @@ routerAdd("POST", "/api/chat/campaign/event", (e) => {
   var visitor = body.token ? h.visitorByToken(body.token) : null;
   var type = toString(body.type || "impression");
   if (type !== "impression" && type !== "click") return e.json(400, { error: "bad_type" });
+  var action = toString(body.action || "chat");
   var ok = c.recordEvent(site.id, toString(body.id || ""), type, visitor);
+  if (type === "click" && visitor && action !== "link") {
+    try { h.campaignClick(visitor, toString(body.id || ""), action); } catch (err) {}
+  }
   return e.json(200, { ok: ok });
 });

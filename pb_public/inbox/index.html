@@ -608,6 +608,7 @@
     if (v.phone) bits.push('📞 ' + v.phone);
     if (v.email) bits.push('✉️ ' + v.email);
     if (v.page) bits.push('↗ ' + v.page);
+    if (sel.campaign) bits.push('📣 ' + sel.campaign);
     document.getElementById('tName').textContent = who;
     document.getElementById('tSub').textContent = bits.join('  ·  ');
     document.getElementById('takeBot').textContent = sel.bot ? t2('botActive') : t2('botOff');
