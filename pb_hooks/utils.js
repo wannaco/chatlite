@@ -77,18 +77,32 @@ function messagesOf(convId, includeInternal) {
     };
     var opts = readJSONField(rows[i], "options", null);
     if (opts && opts.length) m.options = opts;
+    var cards = readJSONField(rows[i], "cards", null);
+    if (cards && cards.length) m.cards = cards;
     out.push(m);
   }
   return out;
 }
 
-function addMessage(conv, role, body, options) {
+function addMessage(conv, role, body, options, linkUrl) {
   var col = $app.findCollectionByNameOrId("chat_messages");
   var rec = new Record(col);
   rec.set("conversation", conv.id);
   rec.set("role", role);
   rec.set("body", body);
   if (options && options.length) rec.set("options", JSON.stringify(options));
+  // link previews: URLs in a bot/agent message (plus an explicit menu link)
+  // become small cards the widget renders under the bubble. Visitor messages
+  // are never fetched.
+  if (role === "bot" || role === "agent") {
+    try {
+      var lp = require(__hooks + "/links.js");
+      var cards = lp.cardsFor(body, linkUrl);
+      if (cards && cards.length) rec.set("cards", JSON.stringify(cards));
+    } catch (err) {
+      $app.logger().warn("chatlite link preview failed", "err", String(err));
+    }
+  }
   $app.save(rec);
 
   var bump = 0;
@@ -357,7 +371,7 @@ function runAutomations(site, visitor, conv, text) {
       if (hit) {
         if (hit.tag) addTag(conv, hit.tag);
         if (hit.handoff) {
-          addMessage(conv, "bot", hit.reply || menu.handoff_message || "Te paso con una persona del equipo.");
+          addMessage(conv, "bot", hit.reply || menu.handoff_message || "Te paso con una persona del equipo.", null, hit.link || null);
           conv.set("bot", false);
           conv.set("status", "pending");   // waiting for a human -> shows in the queue
           $app.save(conv);
@@ -365,12 +379,12 @@ function runAutomations(site, visitor, conv, text) {
           return;
         }
         if (hit.submenu && hit.submenu.length) {
-          addMessage(conv, "bot", hit.reply || hit.label || "Elegí una opción:");
+          addMessage(conv, "bot", hit.reply || hit.label || "Elegí una opción:", null, hit.link || null);
           sendMenu(conv, { prompt: hit.submenu_prompt || "Elegí una opción:", items: hit.submenu });
           return;
         }
         if (hit.reply) {
-          addMessage(conv, "bot", hit.reply);
+          addMessage(conv, "bot", hit.reply, null, hit.link || null);
           return;
         }
       }

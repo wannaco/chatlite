@@ -8,6 +8,7 @@ One container. PocketBase (SQLite) inside. ~40–80 MB RAM instead of Chatwoot's
 - **Widget** — one `<script>` line on any website (any origin, no build step)
 - **Inbox** — realtime conversations, assign to an agent, internal notes, canned replies, signature
 - **Bot** — greeting, clickable menu buttons, keyword rules, business hours / away message, lead capture
+- **Link previews** — put a URL in a bot (or agent) reply, or in the *Link* field of a menu option, and the widget shows it as a card: image, title, description and domain, tappable. Read server-side from the page's Open Graph tags (with `<title>`/`description` as fallback), cached in `chat_links` so each URL is fetched once. Visitor messages are never fetched, and private/loopback addresses are refused
 - **Notifications** — desktop notifications, plus webhooks to ntfy (phone push), Google Chat, Slack, Discord or n8n
 - **Multi-site** — one install serves several websites (each with its own `site_key`)
 - **Bilingual** — every widget and the inbox in English / Español. The inbox starts in the browser's language and the **ES / EN** button remembers your choice (per site, per browser)
@@ -97,6 +98,7 @@ Optional attributes:
 | Assign | agent dropdown in the thread header — the assignee shows as an avatar + name chip in the list, your own chats are tinted; filter *Todos / Míos / Sin asignar* |
 | Internal note (visitor never sees it) | tick **Nota interna** before sending |
 | Canned reply | type **`/`** in the reply box and pick (or *Plantillas…*), edit, send |
+| Link preview card | write an `https://…` URL in a menu reply (or a keyword rule reply): the widget renders it as a card. A menu option can also carry a *Link* field of its own (⚙ → Bot → the option's **Enlace / Link** input) — the card appears under its reply |
 | Signature | tick **Firma**; edit it in ⚙ → *Equipo* → *Mi firma* |
 | Take over / give back the bot | **Bot: …** button in the thread header |
 | Site filter | dropdown at the top of the sidebar |
