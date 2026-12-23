@@ -100,7 +100,13 @@
     '.cl-card-b{padding:8px 10px}',
     '.cl-card-t{font-size:13px;font-weight:600;line-height:1.3;max-height:2.6em;overflow:hidden}',
     '.cl-card-d{font-size:12px;color:#5b6673;line-height:1.35;margin-top:2px;max-height:2.7em;overflow:hidden}',
-    '.cl-card-u{font-size:11px;color:#8b98a5;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    '.cl-card-u{font-size:11px;color:#8b98a5;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.cl-camp{position:absolute;bottom:70px;' + POSITION + ':0;width:min(320px,calc(100vw - 32px));background:#fff;border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.24);overflow:hidden;color:#101318}',
+    '.cl-camp-img{display:block;width:100%;height:120px;object-fit:cover;background:#eef1f4}',
+    '.cl-camp-b{padding:12px 14px 14px;position:relative}',
+    '.cl-camp-msg{font-size:13.5px;line-height:1.45;white-space:pre-wrap;padding-right:18px}',
+    '.cl-camp-cta{margin-top:10px;border:0;border-radius:9px;background:var(--cl-accent,#0099e5);color:#fff;font:inherit;font-weight:600;font-size:13px;padding:9px 14px;cursor:pointer}',
+    '.cl-camp-x{position:absolute;top:4px;right:6px;background:none;border:0;font-size:18px;line-height:1;cursor:pointer;color:#8b98a5;padding:2px 4px}'
   ].join('');
   var style = document.createElement('style');
   style.textContent = css;
@@ -121,6 +127,7 @@
         '<div class="cl-note">' + t('note') + '</div>' +
       '</div>' +
     '</div>' +
+    '<div class="cl-camp" style="display:none"></div>' +
     '<button class="cl-btn" aria-label="' + t('open') + '">' +
       '<svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg>' +
       '<span class="cl-badge" style="display:none">0</span>' +
@@ -306,6 +313,75 @@
     sendText(el.getAttribute('data-send'));
   });
 
+  // ── campaigns (popups shown on matching pages) ───────────────────────────
+  var campEl = root.querySelector('.cl-camp');
+  var CAMP_SEEN_KEY = STORE + '_seen';
+  function campSeen() {
+    try { var a = JSON.parse(localStorage.getItem(CAMP_SEEN_KEY) || '[]'); return a && a.length ? a : []; }
+    catch (e) { return []; }
+  }
+  function markCampSeen(id) {
+    try {
+      var a = campSeen();
+      if (a.indexOf(id) === -1) a.push(id);
+      localStorage.setItem(CAMP_SEEN_KEY, JSON.stringify(a));
+    } catch (e) {}
+  }
+  function campEvent(id, type) {
+    try {
+      post('/api/chat/campaign/event', { site_key: SITE_KEY, id: id, type: type, token: state.token || null })
+        .catch(function () {});
+    } catch (e) {}
+  }
+  function showCampaign(c) {
+    if (!c || !c.id || state.open) return;
+    var html = '';
+    if (c.image) html += '<img class="cl-camp-img" src="' + escapeHtml(c.image) + '" alt="" loading="lazy">';
+    html += '<div class="cl-camp-b">';
+    if (c.message) html += '<div class="cl-camp-msg">' + escapeHtml(c.message) + '</div>';
+    if (c.cta_label) {
+      html += '<button type="button" class="cl-camp-cta" data-id="' + escapeHtml(c.id) + '"' +
+        ' data-action="' + escapeHtml(c.cta_action || 'chat') + '"' +
+        ' data-url="' + escapeHtml(c.cta_url || '') + '"' +
+        ' data-prefill="' + escapeHtml(c.prefill || '') + '">' + escapeHtml(c.cta_label) + '</button>';
+    }
+    html += '<button type="button" class="cl-camp-x" aria-label="' + t('close') + '">×</button></div>';
+    campEl.innerHTML = html;
+    campEl.style.display = 'block';
+    markCampSeen(c.id);
+    campEvent(c.id, 'impression');
+  }
+  campEl.addEventListener('click', function (ev) {
+    var tgt = ev.target;
+    if (!tgt || !tgt.closest) return;
+    if (tgt.closest('.cl-camp-x')) { campEl.style.display = 'none'; return; }
+    var cta = tgt.closest('.cl-camp-cta');
+    if (!cta) return;
+    var id = cta.getAttribute('data-id'), act = cta.getAttribute('data-action');
+    var url = cta.getAttribute('data-url'), pre = cta.getAttribute('data-prefill');
+    campEl.style.display = 'none';
+    campEvent(id, 'click');
+    if (act === 'link') {
+      if (url) window.open(url, '_blank', 'noopener');
+    } else {
+      open();
+      if (pre) { input.value = pre; input.focus(); }
+    }
+  });
+  function loadCampaign() {
+    post('/api/chat/campaign', { site_key: SITE_KEY, url: location.href, token: state.token || null, seen: campSeen() })
+      .then(function (res) {
+        if (!res.ok) return;
+        var c = res.json && res.json.campaign;
+        if (!c) return;
+        var d = parseInt(c.delay_seconds || 0, 10);
+        if (isNaN(d) || d < 0) d = 0;
+        if (d > 600) d = 600;
+        setTimeout(function () { showCampaign(c); }, d * 1000);
+      })
+      .catch(function () {});
+  }
+
   // Returning visitor who already has a token: fetch the site config quietly so
   // the button shows the right colour before the panel is opened.
   if (state.token) {
@@ -315,4 +391,6 @@
       })
       .catch(function () {});
   }
+
+  loadCampaign();
 })();

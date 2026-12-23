@@ -9,6 +9,7 @@ One container. PocketBase (SQLite) inside. ~40–80 MB RAM instead of Chatwoot's
 - **Inbox** — realtime conversations, assign to an agent, internal notes, canned replies, signature
 - **Bot** — greeting, clickable menu buttons, keyword rules, business hours / away message, lead capture
 - **Link previews** — put a URL in a bot (or agent) reply, or in the *Link* field of a menu option, and the widget shows it as a card: image, title, description and domain, tappable. Read server-side from the page's Open Graph tags (with `<title>`/`description` as fallback), cached in `chat_links` so each URL is fetched once. Visitor messages are never fetched, and private/loopback addresses are refused
+- **Campaigns** — a small popup the widget shows on chosen pages, N seconds after the page loads (Chatwoot-style): URL rules (*contains* / *equals*, or empty = any page), optional start/end dates for a one-off campaign, optional image, and a CTA that either opens the chat with a text prefilled or opens a link. Counts impressions and clicks; *once per visitor* by default. Managed from the 📣 **Campaigns** button in the inbox
 - **Notifications** — desktop notifications, plus webhooks to ntfy (phone push), Google Chat, Slack, Discord or n8n
 - **Multi-site** — one install serves several websites (each with its own `site_key`)
 - **Bilingual** — every widget and the inbox in English / Español. The inbox starts in the browser's language and the **ES / EN** button remembers your choice (per site, per browser)
@@ -100,6 +101,7 @@ Optional attributes:
 | Canned reply | type **`/`** in the reply box and pick (or *Plantillas…*), edit, send |
 | Link preview card | write an `https://…` URL in a menu reply (or a keyword rule reply): the widget renders it as a card. A menu option can also carry a *Link* field of its own (⚙ → Bot → the option's **Enlace / Link** input) — the card appears under its reply |
 | Signature | tick **Firma**; edit it in ⚙ → *Equipo* → *Mi firma* |
+| Campaigns (popup on a page) | sidebar 📣 **Campañas** — name, enabled, URL rules, delay in seconds, message, image, CTA (open chat with a prefilled text, or open a link), once per visitor; impressions / clicks on each card |
 | Take over / give back the bot | **Bot: …** button in the thread header |
 | Site filter | dropdown at the top of the sidebar |
 | Desktop notifications | **🔕 / 🔔** button (while the inbox tab is open) |
