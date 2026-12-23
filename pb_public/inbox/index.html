@@ -113,8 +113,11 @@
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.65); display:none; align-items:center; justify-content:center; z-index:50; padding:16px; }
   .modal.on { display:flex; }
   .modal-card { background:var(--panel); border:1px solid var(--line); border-radius:14px; width:min(760px,100%); max-height:92vh; display:flex; flex-direction:column; overflow:hidden; }
+  .modal-card.wide { width:min(860px,100%); }
+  #camps .rowline, #camps .urow { flex-wrap:wrap; }
+  #camps .rowline input, #camps .rowline select { min-width:0; }
   .modal-head { padding:14px 18px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:12px; }
-  .modal-body { padding:16px 18px; overflow-y:auto; display:flex; flex-direction:column; gap:16px; }
+  .modal-body { padding:16px 18px; overflow-y:auto; overflow-x:hidden; display:flex; flex-direction:column; gap:16px; }
   .modal-foot { padding:12px 18px; border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:12px; }
   .modal-foot .dim { color:var(--dim); font-size:12.5px; }
   .sec h4 { margin:0 0 10px; font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); }
@@ -155,6 +158,23 @@
     .canned-suggest { left:8px; right:8px; }
     .canned-suggest .cs-item { padding:12px 14px; font-size:14px; min-height:44px; align-items:center; }
     .canned-suggest .cs-key { font-size:14px; }
+    .modal { padding:8px; }
+    .modal-card, .modal-card.wide { width:100%; max-height:96vh; }
+    .modal-head { flex-wrap:wrap; }
+    .modal-head select { max-width:100%; margin-left:0; }
+    #camps .rowline { flex-wrap:wrap; align-items:center; gap:6px; }
+    #camps .rowline input:not([type=checkbox]), #camps .rowline select { flex:1 1 100%; width:100%; max-width:100%; }
+    #camps .rowline .chk { flex:1 1 100%; }
+    #camps .rowline .c_stats { flex:1 1 100%; }
+    #camps .rowline .logout { flex:0 0 auto; }
+    #camps .rowline select { max-width:100% !important; }
+    #camps .rowline input[type=number] { flex:0 0 96px; width:96px; }
+    #camps .rowline input[type=checkbox] { flex:0 0 auto; width:auto; }
+    #camps .urow { flex-wrap:wrap; gap:6px; }
+    #camps .urow .u_mode { flex:0 0 38%; max-width:none; }
+    #camps .urow .u_val { flex:1 1 45%; min-width:0; }
+    #camps .urow .u_del { flex:0 0 auto; }
+    #camps .c_addurl { align-self:flex-start; }
     .reply textarea { font-size:16px; min-height:104px; }
     .reply button[type=submit] { padding:0 16px; min-height:44px; }
   }
@@ -248,9 +268,10 @@
 </div>
 
 <div id="camps" class="modal">
-  <div class="modal-card" style="width:min(860px,100%)">
+  <div class="modal-card wide">
     <div class="modal-head">
       <b data-i18n="cpTitle">Campañas</b>
+      <select id="campSiteSel" data-i18n-title="cpSite" title="Sitio"></select>
       <div style="display:flex;gap:8px">
         <button type="button" class="logout" id="campAdd" data-i18n="cpAdd">+ Nueva campaña</button>
         <button type="button" class="logout" id="campsClose" data-i18n="close">Cerrar</button>
@@ -318,7 +339,7 @@
       aRemove: 'Quitar', aLang: 'Idioma del widget', and: 'a', noSite: 'No hay sitio configurado',
       aMenu: 'Menú (botones)', aMenuPrompt: 'Pregunta del menú', aAddMenu: '+ Agregar opción', aMenuLabel: 'Texto del botón', aMenuHandoff: 'Pasar a humano', aMenuLink: 'Enlace (opcional, se muestra como tarjeta)',
       internalNote: 'Nota interna', signOn: 'Firma', noteLabel: 'Nota interna', allSites: 'Todos los sitios', cannedPh: 'Plantillas…',
-      cpTitle: 'Campañas', cpAdd: '+ Nueva campaña', cpEmpty: 'Sin campañas todavía', cpName: 'Nombre', cpEnabled: 'Activa',
+      cpTitle: 'Campañas', cpSite: 'Sitio', cpAdd: '+ Nueva campaña', cpEmpty: 'Sin campañas todavía', cpName: 'Nombre', cpEnabled: 'Activa',
       cpWhen: 'Desde / hasta (opcional)', cpDelay: 'Segundos en la página', cpUrls: 'URLs (vacío = cualquier página)',
       cpContains: 'contiene', cpEquals: 'igual a', cpAddUrl: '+ regla', cpMsg: 'Mensaje', cpImage: 'Imagen (URL, opcional)',
       cpCtaLabel: 'Texto del botón', cpCtaAction: 'Al hacer clic', cpCtaChat: 'Abrir chat con texto', cpCtaLink: 'Abrir un enlace',
@@ -354,7 +375,7 @@
       aRemove: 'Remove', aLang: 'Widget language', and: 'to', noSite: 'No site configured',
       aMenu: 'Menu (buttons)', aMenuPrompt: 'Menu prompt', aAddMenu: '+ Add option', aMenuLabel: 'Button label', aMenuHandoff: 'Hand off to human', aMenuLink: 'Link (optional, shows as a card)',
       internalNote: 'Internal note', signOn: 'Signature', noteLabel: 'Internal note', allSites: 'All sites', cannedPh: 'Canned replies…',
-      cpTitle: 'Campaigns', cpAdd: '+ New campaign', cpEmpty: 'No campaigns yet', cpName: 'Name', cpEnabled: 'Enabled',
+      cpTitle: 'Campaigns', cpSite: 'Site', cpAdd: '+ New campaign', cpEmpty: 'No campaigns yet', cpName: 'Name', cpEnabled: 'Enabled',
       cpWhen: 'From / to (optional)', cpDelay: 'Seconds on the page', cpUrls: 'URLs (empty = any page)',
       cpContains: 'contains', cpEquals: 'equals', cpAddUrl: '+ rule', cpMsg: 'Message', cpImage: 'Image (URL, optional)',
       cpCtaLabel: 'Button label', cpCtaAction: 'On click', cpCtaChat: 'Open chat with text', cpCtaLink: 'Open a link',
@@ -1382,17 +1403,32 @@
     body.innerHTML = campList.length ? '' : '<div class="dim">' + t2('cpEmpty') + '</div>';
     campList.forEach(function (c) { body.appendChild(campaignEl(c)); });
   }
+  function fillCampSites() {
+    var ss = document.getElementById('campSiteSel');
+    if (!ss) return;
+    ss.innerHTML = (sitesList || []).map(function (s) {
+      return '<option value="' + esc(s.id) + '">' + esc(s.name || s.site_key) + '</option>';
+    }).join('');
+    if (campSite) ss.value = campSite.id;
+  }
+  function reloadCamps() {
+    if (!campSite) return Promise.resolve();
+    return api('GET', '/api/collections/chat_campaigns/records?perPage=100&sort=-created&filter=' +
+      encodeURIComponent("site='" + campSite.id + "'")).then(function (r) {
+      campList = r.items || [];
+      renderCamps();
+      document.getElementById('campsMsg').textContent = '';
+    });
+  }
   function loadCamps() {
-    var q = '/api/collections/chat_sites/records?perPage=1';
-    if (siteFilter !== 'all') q += '&filter=' + encodeURIComponent("id='" + siteFilter + "'");
-    return api('GET', q).then(function (d) {
-      campSite = (d.items || [])[0];
-      if (!campSite) { alert(t2('noSite')); return; }
-      return api('GET', '/api/collections/chat_campaigns/records?perPage=100&sort=-created&filter=' +
-        encodeURIComponent("site='" + campSite.id + "'")).then(function (r) {
-        campList = r.items || [];
-        renderCamps();
-        document.getElementById('campsMsg').textContent = '';
+    return api('GET', '/api/collections/chat_sites/records?perPage=100&sort=name').then(function (d) {
+      sitesList = d.items || [];
+      if (!sitesList.length) { alert(t2('noSite')); return; }
+      var wanted = (siteFilter !== 'all') ? siteFilter : null;
+      if (!wanted && campSite) wanted = campSite.id;
+      campSite = sitesList.filter(function (s) { return s.id === wanted; })[0] || sitesList[0];
+      fillCampSites();
+      return reloadCamps().then(function () {
         document.getElementById('camps').classList.add('on');
       });
     });
@@ -1457,6 +1493,11 @@
   });
   document.getElementById('campsClose').addEventListener('click', function () { document.getElementById('camps').classList.remove('on'); });
   document.getElementById('campsSave').addEventListener('click', saveCamps);
+  document.getElementById('campSiteSel').addEventListener('change', function () {
+    var id = this.value;
+    campSite = (sitesList || []).filter(function (s) { return s.id === id; })[0] || campSite;
+    reloadCamps().catch(function (e) { alert(t2('loadErr') + JSON.stringify((e && e.data) || e)); });
+  });
   document.getElementById('campAdd').addEventListener('click', function () {
     var b = document.getElementById('campsBody');
     if (!b.querySelector('.camp')) b.innerHTML = '';
