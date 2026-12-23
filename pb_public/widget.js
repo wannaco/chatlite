@@ -248,28 +248,40 @@
   function stopPolling() { if (state.polling) { clearInterval(state.polling); state.polling = null; } }
 
   // ── flow ─────────────────────────────────────────────────────────────────
+  // one session request at a time: open() and the campaign CTA both need it
+  var sessionP = null;
+  function ensureSession(cb) {
+    if (state.token) { if (cb) cb(state.token); return; }
+    if (!sessionP) {
+      sessionP = post('/api/chat/session', { site_key: SITE_KEY, page: location.href })
+        .then(function (res) {
+          if (!res.ok) { body.innerHTML = '<div class="cl-note">' + t('unavailable') + ' (HTTP ' + res.status + ' / ' + API + ')</div>'; return null; }
+          state.token = res.json.token;
+          try { localStorage.setItem(STORE, state.token); } catch (e) {}
+          applySite(res.json.site);
+          state.messages = res.json.messages || [];
+          if (state.open) { renderMessages(); startPolling(); }
+          return state.token;
+        })
+        .catch(function (e) {
+          body.innerHTML = '<div class="cl-note">' + t('connect') + ' (' + (e && e.message ? e.message : 'no detail') + ')';
+          return null;
+        })
+        .then(function (tok) { sessionP = null; if (tok && cb) cb(tok); return tok; });
+    } else if (cb) {
+      sessionP.then(function (tok) { if (tok) cb(tok); });
+    }
+  }
+
   function open() {
     state.open = true;
     panel.classList.add('cl-open');
     if (state.token) {
       // returning visitor: refresh messages then poll
-      fetch(API + '/api/chat/messages?token=' + encodeURIComponent(state.token))
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) { if (d && d.messages) { state.messages = d.messages; renderMessages(); } })
-        .catch(function () {});
+      refreshMessages();
       startPolling();
     } else {
-      post('/api/chat/session', { site_key: SITE_KEY, page: location.href })
-        .then(function (res) {
-          if (!res.ok) { body.innerHTML = '<div class="cl-note">' + t('unavailable') + ' (HTTP ' + res.status + ' / ' + API + ')</div>'; return; }
-          state.token = res.json.token;
-          try { localStorage.setItem(STORE, state.token); } catch (e) {}
-          applySite(res.json.site);
-          state.messages = res.json.messages || [];
-          renderMessages();
-          startPolling();
-        })
-        .catch(function (e) { body.innerHTML = '<div class="cl-note">' + t('connect') + ' (' + (e && e.message ? e.message : 'no detail') + ')</div>'; });
+      ensureSession();
     }
     input.focus();
   }
@@ -334,15 +346,6 @@
         .catch(function () {});
     } catch (e) {}
   }
-  // wait for the session token (open() creates it asynchronously on a first visit)
-  function ensureToken(cb) {
-    if (state.token) { cb(state.token); return; }
-    var tries = 0;
-    var iv = setInterval(function () {
-      if (state.token) { clearInterval(iv); cb(state.token); }
-      else if (++tries > 50) clearInterval(iv);
-    }, 150);
-  }
   function refreshMessages() {
     if (!state.token) return;
     fetch(API + '/api/chat/messages?token=' + encodeURIComponent(state.token))
@@ -378,11 +381,12 @@
     var url = cta.getAttribute('data-url'), pre = cta.getAttribute('data-prefill');
     campEl.style.display = 'none';
     if (act === 'link') {
-      campEvent(id, 'click', 'link');
+      // even a link CTA records the campaign in the visitor's conversation
+      ensureSession(function () { campEvent(id, 'click', 'link'); });
       if (url) window.open(url, '_blank', 'noopener');
     } else {
       open();
-      ensureToken(function () {
+      ensureSession(function () {
         // records the click + tags the conversation with the campaign and puts
         // the campaign message in the thread (like Chatwoot), then refresh
         campEvent(id, 'click', 'chat', function () { setTimeout(refreshMessages, 250); });

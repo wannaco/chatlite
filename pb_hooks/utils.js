@@ -586,13 +586,11 @@ function campaignClick(visitor, campaignId, action) {
   $app.save(conv);
   addTag(conv, "campaign");
 
-  if (action !== "link") {
-    var msg = rec.getString("message");
-    if (msg) {
-      var last = null;
-      try { last = lastMessage(conv.id); } catch (err) {}
-      if (!last || last.getString("body") !== msg) addMessage(conv, "bot", msg);
-    }
+  var msg = rec.getString("message");
+  if (msg) {
+    var last = null;
+    try { last = lastMessage(conv.id); } catch (err) {}
+    if (!last || last.getString("body") !== msg) addMessage(conv, "bot", msg);
   }
   return conv;
 }
