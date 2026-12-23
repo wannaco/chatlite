@@ -30,6 +30,7 @@
       chat: 'Chat', close: 'Cerrar', open: 'Abrir chat',
       placeholder: 'Escribí tu mensaje…', send: 'Enviar',
       note: 'Respuesta automática · si no contestamos, seguimos por WhatsApp',
+      noteNoWa: 'Respuesta automática · una persona del equipo puede responder en cualquier momento',
       waLabel: 'Seguir por WhatsApp ↗',
       waMsg: 'Hola, vengo del chat de la web. Quiero hacer una consulta.',
       unavailable: 'El chat no está disponible ahora.',
@@ -39,6 +40,7 @@
       chat: 'Chat', close: 'Close', open: 'Open chat',
       placeholder: 'Type your message…', send: 'Send',
       note: 'Automatic reply · if nobody answers, we\'ll continue on WhatsApp',
+      noteNoWa: 'Automatic reply · someone from the team can jump in at any time',
       waLabel: 'Continue on WhatsApp ↗',
       waMsg: 'Hi, I am coming from the website chat. I would like to ask a question.',
       unavailable: 'Chat is not available right now.',
@@ -153,20 +155,25 @@
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, json: j }; }); });
   }
 
+  var noteEl = root.querySelector('.cl-note');
+  function applyNote() {
+    if (noteEl) noteEl.textContent = (state.site && state.site.whatsapp) ? t('note') : t('noteNoWa');
+  }
+
   function applyLang(l) {
     if (l === 'en' || l === 'es') LANG = l;
     input.placeholder = t('placeholder');
     sendBtn.textContent = t('send');
     root.querySelector('.cl-close').setAttribute('aria-label', t('close'));
     btn.setAttribute('aria-label', t('open'));
-    var note = root.querySelector('.cl-note');
-    if (note) note.textContent = t('note');
+    applyNote();
     if (state.site && state.site.whatsapp) waLink.textContent = t('waLabel');
   }
 
   function applySite(site) {
     if (!site) return;
     state.site = site;
+    applyNote();
     if (site.lang) applyLang(String(site.lang).toLowerCase());
     if (site.accent) root.style.setProperty('--cl-accent', site.accent);
     title.textContent = site.name || t('chat');
