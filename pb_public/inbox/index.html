@@ -158,7 +158,7 @@
     .canned-suggest { left:8px; right:8px; }
     .canned-suggest .cs-item { padding:12px 14px; font-size:14px; min-height:44px; align-items:center; }
     .canned-suggest .cs-key { font-size:14px; }
-    .modal { padding:8px; padding-bottom:calc(8px + env(safe-area-inset-bottom, 0px)); }
+    .modal { top:var(--app-vt, 0px); bottom:auto; height:var(--app-vh, 100%); padding:8px; }
     .modal-card, .modal-card.wide { width:100%; max-height:100%; }
     .modal-head { flex-wrap:wrap; }
     .modal-head select { max-width:100%; margin-left:0; }
@@ -1335,6 +1335,23 @@
         });
       })
       .catch(function (e) { document.getElementById('automMsg').textContent = 'Error: ' + JSON.stringify(e.data || e); });
+  }
+
+  // ── visual viewport → CSS vars (mobile modals fit what you can actually see) ──
+  function fitViewport() {
+    var vv = window.visualViewport;
+    var root = document.documentElement;
+    var h = vv ? vv.height : window.innerHeight;
+    var t = vv ? vv.offsetTop : 0;
+    root.style.setProperty('--app-vh', Math.round(h) + 'px');
+    root.style.setProperty('--app-vt', Math.round(t) + 'px');
+  }
+  fitViewport();
+  window.addEventListener('resize', fitViewport);
+  window.addEventListener('orientationchange', fitViewport);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', fitViewport);
+    window.visualViewport.addEventListener('scroll', fitViewport);
   }
 
   // ── campaigns (popup shown by the widget on matching pages) ──────────────
