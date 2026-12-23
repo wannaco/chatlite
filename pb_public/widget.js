@@ -418,5 +418,13 @@
       .catch(function () {});
   }
 
+  // Public API: the host site's own buttons can open/close the chat
+  // (window.ChatLite.toggle() · .open() · .close()).
+  window.ChatLite = {
+    open: open,
+    close: close,
+    toggle: function () { if (state.open) close(); else open(); },
+  };
+
   loadCampaign();
 })();
