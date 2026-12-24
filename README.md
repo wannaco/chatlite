@@ -397,6 +397,17 @@ queue is exactly the conversations waiting for a human.
 
 ---
 
+## Updates and the browser cache
+
+`pb_hooks/cache.pb.js` answers the HTML shells (`/`, `/inbox/`, any `.html`) with
+`Cache-Control: no-cache, must-revalidate`, so a redeploy shows up on the next page load — the browser
+revalidates with `If-Modified-Since` and gets a cheap `304` when nothing changed. (Without it
+PocketBase sends only `Last-Modified`, browsers apply heuristic caching, and the inbox keeps running
+the pre-deploy markup — new settings "aren't there" until a hard refresh.) Static assets such as
+`widget.js` are left cacheable, since the widget URL is versioned (`widget.js?v=N`) instead.
+
+---
+
 ## Local development (without Docker)
 
 ```bash
