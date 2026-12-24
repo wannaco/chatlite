@@ -1542,7 +1542,7 @@
     var el = document.getElementById('menuPrev');
     if (!el) return;
     var labels = [];
-    Array.prototype.forEach.call(document.querySelectorAll('#menuList > .mi-card .m_label'), function (i) {
+    Array.prototype.forEach.call(document.querySelectorAll('#menuList > .mi-card > .mi-body > .m_label'), function (i) {
       var v = i.value.trim();
       if (v) labels.push(v);
     });
