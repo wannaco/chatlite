@@ -158,6 +158,16 @@
   .hrow .chk { min-width:120px; }
   .rule { border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px; margin-bottom:8px; background:var(--panel2); }
   .rule textarea { min-height:56px; resize:vertical; }
+  .mrow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .mrow .m_tag { flex:1 1 120px; min-width:0; }
+  .mrow .mrow-chk { flex:0 0 auto; }
+  .mrow .logout { flex:0 0 auto; }
+  .mrow .m_askwrap { display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--dim); flex:1 1 100%; }
+  .mrow .m_askwrap select { flex:1 1 auto; min-width:0; max-width:100%; }
+  @media (min-width: 700px) {
+    .mrow .m_askwrap { flex:0 1 auto; }
+    .mrow .m_askwrap select { flex:0 1 auto; max-width:230px; }
+  }
   .msub { margin-top:8px; padding-left:10px; border-left:2px solid var(--accent); display:flex; flex-direction:column; gap:8px; }
   .msub .rule { margin-bottom:0; background:var(--ink); }
   .msub .m_subprompt { margin-bottom:2px; }
@@ -374,7 +384,8 @@
       aBotOn: 'Bot activo', aSiteOn: 'Sitio activo', aHours: 'Horario de atención', aRules: 'Reglas de palabras clave',
       aAddRule: '+ Agregar regla', aKw: 'palabras clave, separadas por coma', aReply: 'respuesta del bot', aTag: 'etiqueta (pricing…)',
       fContacts: 'Contactos', cSearch: 'Buscar nombre, teléfono o correo…', cNoContacts: 'Sin contactos', cSeen: 'visto',
-      aAsk: 'Al elegirla', aAskNone: 'solo responde', aAskPhone: 'pide el WhatsApp', aAskEmail: 'pide el correo',
+      aMenuHint: 'Cada botón puede: responder un texto, pasar a una persona, abrir un submenú o pedirle al visitante su número de WhatsApp o su correo (campo «Al elegirla»).',
+      aAsk: 'Al elegirla:', aAskNone: 'solo responde', aAskPhone: 'pide el número de WhatsApp', aAskEmail: 'pide el correo electrónico',
       cContact: 'Contacto', cName: 'Nombre', cEmail: 'Correo', cPhone: 'WhatsApp / Teléfono', cTags: 'Etiquetas', cAddTag: 'agregar etiqueta…',
       cNotes: 'Notas', cNotesPh: 'Notas sobre este contacto…', cWa: 'Chatear por WhatsApp', cFirst: 'Primera vez', cLast: 'Última vez', cPage: 'Página',
       cConversations: 'Conversaciones', cMerge: 'Otro contacto tiene el mismo dato:', cMergeBtn: 'Fusionar', cMergeConfirm: '¿Fusionar este contacto con el otro? Las conversaciones se unen.',
@@ -418,7 +429,8 @@
       aBotOn: 'Bot enabled', aSiteOn: 'Site enabled', aHours: 'Business hours', aRules: 'Keyword rules',
       aAddRule: '+ Add rule', aKw: 'keywords, comma separated', aReply: 'bot reply', aTag: 'tag (pricing…)',
       fContacts: 'Contacts', cSearch: 'Search name, phone or email…', cNoContacts: 'No contacts', cSeen: 'seen',
-      aAsk: 'When picked', aAskNone: 'just reply', aAskPhone: 'ask for WhatsApp', aAskEmail: 'ask for email',
+      aMenuHint: 'Each button can reply with text, hand off to a person, open a submenu, or ask the visitor for their WhatsApp number or email (the “When picked” field).',
+      aAsk: 'When picked:', aAskNone: 'just reply', aAskPhone: 'ask for their WhatsApp number', aAskEmail: 'ask for their email',
       cContact: 'Contact', cName: 'Name', cEmail: 'Email', cPhone: 'WhatsApp / Phone', cTags: 'Tags', cAddTag: 'add tag…',
       cNotes: 'Notes', cNotesPh: 'Notes about this contact…', cWa: 'Chat on WhatsApp', cFirst: 'First seen', cLast: 'Last seen', cPage: 'Page',
       cConversations: 'Conversations', cMerge: 'Another contact has the same detail:', cMergeBtn: 'Merge', cMergeConfirm: 'Merge this contact into the other one? Conversations are combined.',
@@ -1212,8 +1224,8 @@
       '<input class="m_label" placeholder="' + t2('aMenuLabel') + '" value="' + esc(it.label || '') + '">' +
       '<textarea class="m_reply" placeholder="' + t2('aReply') + '">' + esc(it.reply || '') + '</textarea>' +
       '<input class="m_link" type="url" placeholder="' + t2('aMenuLink') + '" value="' + esc(it.link || '') + '">' +
-      '<div style="display:flex;gap:8px;align-items:center"><input class="m_tag" placeholder="' + t2('aTag') + '" value="' + esc(it.tag || '') + '">' +
-      '<label class="chk"><input type="checkbox" class="m_handoff"' + (it.handoff ? ' checked' : '') + '> ' + t2('aMenuHandoff') + '</label>' +
+      '<div class="mrow"><input class="m_tag" placeholder="' + t2('aTag') + '" value="' + esc(it.tag || '') + '">' +
+      '<label class="chk mrow-chk"><input type="checkbox" class="m_handoff"' + (it.handoff ? ' checked' : '') + '> ' + t2('aMenuHandoff') + '</label>' +
       '<button type="button" class="logout m_del">' + t2('aRemove') + '</button></div>';
     div.querySelector('.m_del').addEventListener('click', function () { div.remove(); });
     return div;
@@ -1226,15 +1238,17 @@
       '<input class="m_label" placeholder="' + t2('aMenuLabel') + '" value="' + esc(it.label || '') + '">' +
       '<textarea class="m_reply" placeholder="' + t2('aReply') + '">' + esc(it.reply || '') + '</textarea>' +
       '<input class="m_link" type="url" placeholder="' + t2('aMenuLink') + '" value="' + esc(it.link || '') + '">' +
-      '<div style="display:flex;gap:8px;align-items:center"><input class="m_tag" placeholder="' + t2('aTag') + '" value="' + esc(it.tag || '') + '">' +
-      '<label class="chk"><input type="checkbox" class="m_handoff"' + (it.handoff ? ' checked' : '') + '> ' + t2('aMenuHandoff') + '</label>' +
-      '<select class="m_ask" title="' + t2('aAsk') + '">' +
+      '<div class="mrow"><input class="m_tag" placeholder="' + t2('aTag') + '" value="' + esc(it.tag || '') + '">' +
+      '<label class="chk mrow-chk"><input type="checkbox" class="m_handoff"' + (it.handoff ? ' checked' : '') + '> ' + t2('aMenuHandoff') + '</label>' +
+            '<button type="button" class="logout m_subbtn">' + t2('aSubmenu') + '</button>' +
+      '<button type="button" class="logout m_del">' + t2('aRemove') + '</button></div>' +
+'<div class="mrow"><label class="m_askwrap">' + t2('aAsk') +
+'<select class="m_ask">' +
         '<option value="">' + t2('aAskNone') + '</option>' +
         '<option value="phone"' + (it.ask === 'phone' ? ' selected' : '') + '>' + t2('aAskPhone') + '</option>' +
         '<option value="email"' + (it.ask === 'email' ? ' selected' : '') + '>' + t2('aAskEmail') + '</option>' +
       '</select>' +
-      '<button type="button" class="logout m_subbtn">' + t2('aSubmenu') + '</button>' +
-      '<button type="button" class="logout m_del">' + t2('aRemove') + '</button></div>' +
+      '</label></div>' +
       '<div class="msub" style="display:none">' +
         '<input class="m_subprompt" placeholder="' + t2('aSubPrompt') + '" value="' + esc(it.submenu_prompt || '') + '">' +
         '<div class="msub-list"></div>' +
@@ -1404,6 +1418,7 @@
       fld(t2('aGreeting'), 'f_greeting', s.greeting) +
       '</div>' +
       '<div class="sec"><h4>' + t2('aMenu') + '</h4>' +
+      '<div class="hint">' + t2('aMenuHint') + '</div>' +
       fld(t2('aMenuPrompt'), 'f_menu_prompt', menu.prompt || '') +
       '<div id="menuList"></div>' +
       '<button type="button" class="logout" id="addMenuItem">' + t2('aAddMenu') + '</button></div>' +
