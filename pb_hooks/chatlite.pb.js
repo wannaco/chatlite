@@ -145,7 +145,7 @@ routerAdd("POST", "/api/chat/form", (e) => {
 
   var values = body.values || {};
   var existing = h.readJSONField(visitor, "answers", {}) || {};
-  var parts = [];
+  var pairs = [];
   var n = 0;
   for (var k in values) {
     if (n >= 12) break;
@@ -153,10 +153,16 @@ routerAdd("POST", "/api/chat/form", (e) => {
     var val = String(values[k] == null ? "" : values[k]).trim().substring(0, 300);
     if (!key || !val) continue;
     existing[key] = val;
-    parts.push(key.replace(/[_\-]+/g, " ") + ": " + val);
+    pairs.push([key, val]);
     n++;
   }
   if (!n) return e.json(400, { error: "empty_form" });
+  // stable order in the transcript summary (field keys sorted)
+  pairs.sort(function (a, b) { return a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0); });
+  var parts = [];
+  for (var pi = 0; pi < pairs.length; pi++) {
+    parts.push(pairs[pi][0].replace(/[_\-]+/g, " ") + ": " + pairs[pi][1]);
+  }
 
   visitor.set("answers", JSON.stringify(existing));
   visitor.set("last_seen", new Date().toISOString());
