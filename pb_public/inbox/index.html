@@ -24,8 +24,33 @@
   .err { color:var(--bad); font-size:12.5px; margin-top:8px; min-height:16px; }
 
   /* ── app ───────────────────────────────── */
-  #app { display:none; height:100vh; height:100dvh; grid-template-columns: 320px 1fr; }
+  #app { display:none; height:100vh; height:100dvh; grid-template-columns: 320px 1fr auto; }
   #app.on { display:grid; }
+  #contact { width:330px; border-left:1px solid var(--line); background:var(--panel); display:flex; flex-direction:column; gap:10px; padding:12px 14px; overflow-y:auto; font-size:13px; }
+  #app.no-contact #contact { display:none; }
+  #contact .c-head { display:flex; align-items:center; justify-content:space-between; }
+  #contact .c-who { display:flex; align-items:center; gap:8px; }
+  #contact .c-who .av { width:28px; height:28px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
+  #contact .c-name { font-weight:600; }
+  #contact .c-fld { display:flex; flex-direction:column; gap:3px; font-size:11.5px; color:var(--dim); }
+  #contact .c-fld input, #contact textarea, #contact #c_tag_new { background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:6px 8px; font:inherit; outline:none; }
+  #contact textarea { resize:vertical; }
+  #contact .c-wa { display:inline-flex; align-items:center; gap:6px; background:rgba(63,185,80,.14); border:1px solid rgba(63,185,80,.5); color:var(--text); border-radius:8px; padding:7px 10px; text-decoration:none; font-weight:600; }
+  #contact .c-meta { font-size:11.5px; color:var(--dim); line-height:1.5; }
+  #contact .c-sec { border-top:1px solid var(--line); padding-top:10px; display:flex; flex-direction:column; gap:6px; }
+  #contact .c-sec h4 { margin:0; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+  #contact .c-tags { display:flex; flex-wrap:wrap; gap:4px; }
+  #contact .c-tags .tag { display:inline-flex; align-items:center; gap:4px; }
+  #contact .c-tagx { background:none; border:0; color:var(--dim); cursor:pointer; padding:0 2px; font-size:12px; }
+  #contact .c-conv { text-align:left; width:100%; background:transparent; border:1px solid var(--line); border-radius:8px; padding:6px 8px; color:var(--text); font:inherit; font-size:12px; cursor:pointer; }
+  #contact .c-conv.sel { border-color:var(--accent); }
+  #contact .c-conv span { color:var(--dim); }
+  #contact .c-merge { border:1px solid rgba(210,153,34,.5); border-radius:8px; padding:6px 8px; font-size:12px; }
+  @media (max-width: 1100px) {
+    #app { grid-template-columns: 320px 1fr; }
+    #contact { position:fixed; top:0; right:0; bottom:0; width:min(340px,100%); z-index:60; display:none; box-shadow:-8px 0 30px rgba(0,0,0,.45); }
+    #contact.open { display:flex; }
+  }
 
   aside { border-right:1px solid var(--line); background:var(--panel); display:flex; flex-direction:column; min-height:0; min-width:0; }
   .side-head { padding:12px 14px; border-bottom:1px solid var(--line); display:flex; flex-direction:column; align-items:stretch; gap:10px; }
@@ -125,7 +150,7 @@
   .modal-foot .dim { color:var(--dim); font-size:12.5px; }
   .sec h4 { margin:0 0 10px; font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); }
   .fld { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--dim); margin-bottom:10px; }
-  .fld input, .fld select, .rule textarea, .rule input, .hrow input { background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:8px 10px; font:inherit; outline:none; }
+  .fld input, .fld select, .rule textarea, .rule input, .rule select, .hrow input { background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:8px 10px; font:inherit; outline:none; }
   .fld input:focus, .rule textarea:focus, .rule input:focus, .hrow input:focus { border-color:var(--accent); }
   .chk { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text); }
   .hrow { display:flex; align-items:center; gap:10px; padding:3px 0; }
@@ -238,6 +263,7 @@
         <select id="assignSel" title="Asignar"></select>
         <button id="takeBot" data-i18n-title="takeBotTitle" title="Devolver la conversación al bot" data-i18n="botToggle">Bot on/off</button>
         <button id="closeConv" data-i18n="close">Cerrar</button>
+        <button id="contactBtn" title="Contact">👤</button>
       </div>
       <div id="thread"></div>
       <form class="reply" id="replyForm">
@@ -252,6 +278,7 @@
       </form>
     </div>
   </main>
+  <div id="contact" class="contact"></div>
 </div>
 
 <div id="autom" class="modal">
@@ -341,6 +368,11 @@
       aWa: 'WhatsApp (solo números, con país)', aAccent: 'Color de acento', aWebhook: 'Webhook de notificación (n8n…)',
       aBotOn: 'Bot activo', aSiteOn: 'Sitio activo', aHours: 'Horario de atención', aRules: 'Reglas de palabras clave',
       aAddRule: '+ Agregar regla', aKw: 'palabras clave, separadas por coma', aReply: 'respuesta del bot', aTag: 'etiqueta (pricing…)',
+      aAsk: 'Al elegirla', aAskNone: 'solo responde', aAskPhone: 'pide el WhatsApp', aAskEmail: 'pide el correo',
+      cContact: 'Contacto', cName: 'Nombre', cEmail: 'Correo', cPhone: 'WhatsApp / Teléfono', cTags: 'Etiquetas', cAddTag: 'agregar etiqueta…',
+      cNotes: 'Notas', cNotesPh: 'Notas sobre este contacto…', cWa: 'Chatear por WhatsApp', cFirst: 'Primera vez', cLast: 'Última vez', cPage: 'Página',
+      cConversations: 'Conversaciones', cMerge: 'Otro contacto tiene el mismo dato:', cMergeBtn: 'Fusionar', cMergeConfirm: '¿Fusionar este contacto con el otro? Las conversaciones se unen.',
+      cWaHi: 'Hola, te escribo desde el chat de',
       aRemove: 'Quitar', aLang: 'Idioma del widget', and: 'a', noSite: 'No hay sitio configurado',
       aMenu: 'Menú (botones)', aMenuPrompt: 'Pregunta del menú', aAddMenu: '+ Agregar opción', aMenuLabel: 'Texto del botón', aMenuHandoff: 'Pasar a humano', aMenuLink: 'Enlace (opcional, se muestra como tarjeta)',
       internalNote: 'Nota interna', signOn: 'Firma', noteLabel: 'Nota interna', allSites: 'Todos los sitios', cannedPh: 'Plantillas…',
@@ -379,6 +411,11 @@
       aWa: 'WhatsApp (digits only, with country code)', aAccent: 'Accent colour', aWebhook: 'Notification webhook (n8n…)',
       aBotOn: 'Bot enabled', aSiteOn: 'Site enabled', aHours: 'Business hours', aRules: 'Keyword rules',
       aAddRule: '+ Add rule', aKw: 'keywords, comma separated', aReply: 'bot reply', aTag: 'tag (pricing…)',
+      aAsk: 'When picked', aAskNone: 'just reply', aAskPhone: 'ask for WhatsApp', aAskEmail: 'ask for email',
+      cContact: 'Contact', cName: 'Name', cEmail: 'Email', cPhone: 'WhatsApp / Phone', cTags: 'Tags', cAddTag: 'add tag…',
+      cNotes: 'Notes', cNotesPh: 'Notes about this contact…', cWa: 'Chat on WhatsApp', cFirst: 'First seen', cLast: 'Last seen', cPage: 'Page',
+      cConversations: 'Conversations', cMerge: 'Another contact has the same detail:', cMergeBtn: 'Merge', cMergeConfirm: 'Merge this contact into the other one? Conversations are combined.',
+      cWaHi: 'Hi, I am following up from the chat on',
       aRemove: 'Remove', aLang: 'Widget language', and: 'to', noSite: 'No site configured',
       aMenu: 'Menu (buttons)', aMenuPrompt: 'Menu prompt', aAddMenu: '+ Add option', aMenuLabel: 'Button label', aMenuHandoff: 'Hand off to human', aMenuLink: 'Link (optional, shows as a card)',
       internalNote: 'Internal note', signOn: 'Signature', noteLabel: 'Internal note', allSites: 'All sites', cannedPh: 'Canned replies…',
@@ -519,7 +556,7 @@
     document.getElementById('empty').style.display = 'none';
     document.getElementById('threadWrap').style.display = 'flex';
     document.getElementById('app').classList.add('thread-open');   // mobile: show the thread pane
-    renderList(); renderThreadHead(); loadMessages();
+    renderList(); renderThreadHead(); loadMessages(); loadContact();
   }
 
   function showList() {
@@ -545,6 +582,146 @@
         }
       });
   }
+
+  // ── contact panel (right side) ───────────────────────────────────────────
+  var contactV = null, contactConvs = [], contactDup = null, contactOpen = true;
+
+  function applyContactVis() {
+    var wide = window.innerWidth > 1100;
+    var app = document.getElementById('app');
+    var el = document.getElementById('contact');
+    if (!app || !el) return;
+    if (wide) { el.classList.remove('open'); app.classList.toggle('no-contact', !contactOpen); }
+    else { app.classList.remove('no-contact'); el.classList.toggle('open', contactOpen); }
+  }
+  document.getElementById('contactBtn').addEventListener('click', function () {
+    contactOpen = !contactOpen; applyContactVis();
+  });
+  window.addEventListener('resize', applyContactVis);
+
+  function contactTags() {
+    if (!contactV) return [];
+    var t = contactV.tags || [];
+    if (typeof t === 'string') { try { t = JSON.parse(t); } catch (e) { t = []; } }
+    return Array.isArray(t) ? t.slice() : [];
+  }
+  function waHi() {
+    var nm = '';
+    try {
+      var s = (sitesList || []).filter(function (x) { return sel && x.id === sel.site; })[0];
+      nm = (s && s.name) || '';
+    } catch (e) {}
+    return t2('cWaHi') + (nm ? ' ' + nm : '') + '.';
+  }
+
+  function loadContact() {
+    if (!sel) { contactV = null; contactConvs = []; contactDup = null; renderContact(); return; }
+    var vid = sel.visitor;
+    contactDup = null;
+    api('GET', '/api/collections/chat_visitors/records/' + vid).then(function (v) {
+      if (!sel || sel.visitor !== vid) return null;
+      contactV = v; visitors[vid] = v;
+      return api('GET', '/api/collections/chat_conversations/records?perPage=50&sort=-last_message_at&filter=' +
+        encodeURIComponent("visitor='" + vid + "'"));
+    }).then(function (d) {
+      if (!d) return;
+      contactConvs = d.items || [];
+      var v = contactV;
+      if (!v || (!v.phone && !v.email)) { renderContact(); return; }
+      var parts = [];
+      if (v.phone) parts.push("phone='" + String(v.phone).replace(/'/g, '') + "'");
+      if (v.email) parts.push("email='" + String(v.email).toLowerCase().replace(/'/g, '') + "'");
+      var f = "site='" + v.site + "' && (" + parts.join(' || ') + ") && id!='" + v.id + "'";
+      api('GET', '/api/collections/chat_visitors/records?perPage=5&filter=' + encodeURIComponent(f))
+        .then(function (r) { contactDup = (r.items || [])[0] || null; renderContact(); })
+        .catch(function () { contactDup = null; renderContact(); });
+    }).catch(function () { contactV = null; renderContact(); });
+  }
+
+  function renderContact() {
+    var el = document.getElementById('contact');
+    if (!el) return;
+    if (!contactV) { el.innerHTML = '<div class="c-meta">' + esc(t2('pickConv')) + '</div>'; return; }
+    var v = contactV;
+    var tags = contactTags();
+    var who = v.name || v.phone || v.email || (t2('visitor') + ' ' + v.id.slice(-5));
+    var digits = String(v.phone || '').replace(/\D/g, '');
+    var h = '';
+    h += '<div class="c-head"><b>' + esc(t2('cContact')) + '</b><button type="button" class="logout" id="c_close" title="Close">\u00d7</button></div>';
+    h += '<div class="c-who"><span class="av">' + esc(agentInitials(who)) + '</span><span class="c-name">' + esc(who) + '</span></div>';
+    h += '<label class="c-fld">' + esc(t2('cName')) + '<input id="c_name" value="' + esc(v.name || '') + '"></label>';
+    h += '<label class="c-fld">' + esc(t2('cEmail')) + '<input id="c_email" type="email" value="' + esc(v.email || '') + '"></label>';
+    h += '<label class="c-fld">' + esc(t2('cPhone')) + '<input id="c_phone" value="' + esc(v.phone || '') + '"></label>';
+    if (digits) h += '<a class="c-wa" target="_blank" rel="noopener" href="https://wa.me/' + digits + '?text=' + encodeURIComponent(waHi()) + '">\uD83D\uDCAC ' + esc(t2('cWa')) + '</a>';
+    h += '<div class="c-meta">' + esc(t2('cPage')) + ': ' + (v.page ? '<a href="' + esc(v.page) + '" target="_blank" rel="noopener">' + esc(String(v.page).slice(0, 42)) + '</a>' : '\u2014') +
+         '<br>' + esc(t2('cFirst')) + ': ' + esc(when(v.created)) + ' \u00b7 ' + esc(t2('cLast')) + ': ' + esc(when(v.last_seen)) + '</div>';
+    if (contactDup) {
+      h += '<div class="c-merge">' + esc(t2('cMerge')) + ' <b>' + esc(contactDup.name || contactDup.phone || contactDup.email || contactDup.id.slice(-5)) + '</b> ' +
+           '<button type="button" class="logout" id="c_merge" data-id="' + esc(contactDup.id) + '">' + esc(t2('cMergeBtn')) + '</button></div>';
+    }
+    h += '<div class="c-sec"><h4>' + esc(t2('cTags')) + '</h4><div class="c-tags">';
+    for (var i = 0; i < tags.length; i++) h += '<span class="tag">' + esc(tags[i]) + '<button type="button" class="c-tagx" data-t="' + esc(tags[i]) + '">\u00d7</button></span>';
+    h += '</div><input id="c_tag_new" placeholder="' + esc(t2('cAddTag')) + '"></div>';
+    h += '<div class="c-sec"><h4>' + esc(t2('cNotes')) + '</h4><textarea id="c_notes" rows="3" placeholder="' + esc(t2('cNotesPh')) + '">' + esc(v.notes || '') + '</textarea></div>';
+    h += '<div class="c-sec"><h4>' + esc(t2('cConversations')) + ' (' + contactConvs.length + ')</h4>';
+    for (var j = 0; j < contactConvs.length; j++) {
+      var c = contactConvs[j];
+      h += '<button type="button" class="c-conv' + (sel && c.id === sel.id ? ' sel' : '') + '" data-id="' + esc(c.id) + '">' +
+           '<b>' + esc(c.status) + '</b> \u00b7 ' + esc(when(c.last_message_at || c.created)) +
+           '<br><span>' + esc(String(c.last_message || '').slice(0, 64)) + '</span></button>';
+    }
+    h += '</div>';
+    el.innerHTML = h;
+  }
+
+  function saveVisitor(patch) {
+    if (!contactV) return;
+    api('PATCH', '/api/collections/chat_visitors/records/' + contactV.id, patch).then(function (v) {
+      contactV = v; visitors[v.id] = v;
+      renderContact(); renderList();
+      if (patch.phone !== undefined || patch.email !== undefined) loadContact();
+    }).catch(function (e) { alert((e && e.data && e.data.message) || 'error'); });
+  }
+
+  document.getElementById('contact').addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (t.id === 'c_close') { contactOpen = false; applyContactVis(); return; }
+    var x = t.closest && t.closest('.c-tagx');
+    if (x) { saveVisitor({ tags: contactTags().filter(function (q) { return q !== x.getAttribute('data-t'); }) }); return; }
+    var cv = t.closest && t.closest('.c-conv');
+    if (cv) { selectConv(cv.getAttribute('data-id')); return; }
+    if (t.id === 'c_merge') {
+      if (!confirm(t2('cMergeConfirm'))) return;
+      api('POST', '/api/chat/visitor/merge', { from: t.getAttribute('data-id'), into: contactV.id }).then(function () {
+        loadConversations().then(function () { loadContact(); });
+      }).catch(function (e) { alert((e && e.data && e.data.message) || 'error'); });
+    }
+  });
+  document.getElementById('contact').addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (!contactV || !t.id) return;
+    if (t.id === 'c_name') saveVisitor({ name: t.value.trim() });
+    if (t.id === 'c_email') saveVisitor({ email: t.value.trim().toLowerCase() });
+    if (t.id === 'c_phone') {
+      var raw = String(t.value).replace(/[^\d+]/g, '');
+      var cc = '';
+      try { var st = (sitesList || []).filter(function (x) { return sel && x.id === sel.site; })[0]; cc = (st && st.dial_code) || ''; } catch (e) {}
+      var cd = String(cc).replace(/\D/g, '');
+      if (raw && raw.charAt(0) !== '+' && cd && raw.indexOf(cd) !== 0) raw = cd + raw;
+      saveVisitor({ phone: raw.replace(/^\+/, '') });
+    }
+    if (t.id === 'c_notes') saveVisitor({ notes: t.value.trim() });
+  });
+  document.getElementById('contact').addEventListener('keydown', function (ev) {
+    if (ev.target && ev.target.id === 'c_tag_new' && ev.key === 'Enter') {
+      ev.preventDefault();
+      var v = ev.target.value.trim().toLowerCase().replace(/\s+/g, '-');
+      if (!v || !contactV) return;
+      var tags = contactTags();
+      if (tags.indexOf(v) === -1) { tags.push(v); saveVisitor({ tags: tags }); }
+      ev.target.value = '';
+    }
+  });
 
   // ── render ───────────────────────────────────────────────────────────────
   function agentInitials(name) {
@@ -929,6 +1106,7 @@
     document.getElementById('login').style.display = 'none';
     loadMeta();
     document.getElementById('app').classList.add('on');
+    contactOpen = window.innerWidth > 1100; applyContactVis();
     if (me && me.email) document.getElementById('siteLabel').textContent = me.email;
     loadConversations().then(function () {
       var want = '';
@@ -985,6 +1163,11 @@
       '<input class="m_link" type="url" placeholder="' + t2('aMenuLink') + '" value="' + esc(it.link || '') + '">' +
       '<div style="display:flex;gap:8px;align-items:center"><input class="m_tag" placeholder="' + t2('aTag') + '" value="' + esc(it.tag || '') + '">' +
       '<label class="chk"><input type="checkbox" class="m_handoff"' + (it.handoff ? ' checked' : '') + '> ' + t2('aMenuHandoff') + '</label>' +
+      '<select class="m_ask" title="' + t2('aAsk') + '">' +
+        '<option value="">' + t2('aAskNone') + '</option>' +
+        '<option value="phone"' + (it.ask === 'phone' ? ' selected' : '') + '>' + t2('aAskPhone') + '</option>' +
+        '<option value="email"' + (it.ask === 'email' ? ' selected' : '') + '>' + t2('aAskEmail') + '</option>' +
+      '</select>' +
       '<button type="button" class="logout m_subbtn">' + t2('aSubmenu') + '</button>' +
       '<button type="button" class="logout m_del">' + t2('aRemove') + '</button></div>' +
       '<div class="msub" style="display:none">' +
@@ -1024,6 +1207,7 @@
       link: (el.querySelector('.m_link') || { value: '' }).value.trim(),
       tag: el.querySelector('.m_tag').value.trim(),
       handoff: el.querySelector('.m_handoff').checked,
+      ask: ((el.querySelector('.m_ask') || { value: '' }).value || ''),
     };
   }
   function collectMenu() {
@@ -1041,6 +1225,7 @@
       if (!f.label || (!f.reply && !f.handoff && !subs.length)) return;
       var item = { key: slugMenuKey(f.label, used), label: f.label, reply: f.reply, tag: f.tag, handoff: f.handoff };
       if (f.link) item.link = f.link;
+      if (f.ask) item.ask = f.ask;
       if (subs.length) {
         item.submenu = subs;
         var sp = div.querySelector('.m_subprompt');

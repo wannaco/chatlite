@@ -187,6 +187,47 @@ routerAdd("POST", "/api/chat/agent-reply", (e) => {
   return e.json(200, { messages: h.messagesOf(conv.id, true) });
 }, $apis.requireAuth());
 
+// ── POST /api/chat/visitor/merge ───────────────────────────────────────────
+// Merge one contact (visitor) into another: move their conversations, keep the
+// tags + notes, fill blanks, delete the source. Agent/superuser only.
+routerAdd("POST", "/api/chat/visitor/merge", (e) => {
+  var h = require(__hooks + "/utils.js");
+  var body = e.requestInfo().body || {};
+  var from = toString(body.from || "");
+  var into = toString(body.into || "");
+  if (!from || !into || from === into) return e.json(400, { error: "bad_request" });
+  var src, dst;
+  try { src = $app.findRecordById("chat_visitors", from); } catch (err) { return e.json(404, { error: "unknown_visitor" }); }
+  try { dst = $app.findRecordById("chat_visitors", into); } catch (err) { return e.json(404, { error: "unknown_visitor" }); }
+  if (src.getString("site") !== dst.getString("site")) return e.json(400, { error: "different_site" });
+
+  // 1 · move the conversations
+  var rows = $app.findRecordsByFilter("chat_conversations", "visitor = {:v}", "-last_message_at", 500, 0, { v: from });
+  for (var i = 0; i < rows.length; i++) {
+    rows[i].set("visitor", into);
+    $app.save(rows[i]);
+  }
+
+  // 2 · merge the contact fields (fill blanks, union tags, append notes)
+  if (!dst.getString("name") && src.getString("name")) dst.set("name", src.getString("name"));
+  if (!dst.getString("email") && src.getString("email")) dst.set("email", src.getString("email"));
+  if (!dst.getString("phone") && src.getString("phone")) dst.set("phone", src.getString("phone"));
+  var dt = h.readJSONField(dst, "tags", []); if (!dt) dt = [];
+  var st = h.readJSONField(src, "tags", []); if (!st) st = [];
+  for (var j = 0; j < st.length; j++) if (dt.indexOf(st[j]) === -1) dt.push(st[j]);
+  dst.set("tags", JSON.stringify(dt));
+  var dn = dst.getString("notes") || "";
+  var sn = src.getString("notes") || "";
+  if (sn && dn.indexOf(sn) === -1) dn = dn ? (dn + "\n" + sn) : sn;
+  dst.set("notes", dn);
+  $app.save(dst);
+
+  // 3 · drop the source visitor
+  try { $app.delete(src); } catch (err) {}
+
+  return e.json(200, { ok: true, moved: rows.length, into: into });
+}, $apis.requireAuth());
+
 // ── timed rules (cron, every minute) ───────────────────────────────────────
 // Idle follow-up / pending reminder / auto-close (see utils.js runTimers).
 cronAdd("chatlite_timers", "* * * * *", (e) => {

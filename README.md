@@ -136,6 +136,25 @@ The script is loaded with `defer`, so if the button can be clicked before it lan
 | Desktop notifications | **🔕 / 🔔** button — browser notifications, only while the inbox tab is open (see *Notifications*) |
 | Everything about the bot | **⚙ Automatizaciones** — tabs *Sitio y widget · Bot · Horario · Temporizadores · Notificaciones · Equipo · Avanzado* (site selector in its header) |
 
+### Contacts (the right-hand panel)
+
+The 👤 button in the thread header opens a **contact panel** for the visitor of the current
+conversation (desktop: a right-hand column; phone: a slide-over with a close ×).
+
+| What | How |
+|---|---|
+| Name / email / phone | edit the fields — saved on blur. A phone is stored as international digits using the site's `dial_code` (e.g. `+503`, ⚙ → *Site & widget*), so `7123 4567` becomes `50371234567` |
+| **Chat on WhatsApp** | appears when there is a phone — opens `https://wa.me/<digits>` with a prefilled text (that chat continues in your own WhatsApp, not in ChatLite) |
+| Tags | type + **Enter** to add, **×** to remove (`chat_visitors.tags`) |
+| Notes | free-text note for the contact (`chat_visitors.notes`) |
+| Their conversations | every conversation of this visitor — click one to open it in the thread |
+| **Merge** | if another contact in the same site has the same phone or email, the panel offers **Merge** — `POST /api/chat/visitor/merge` moves their conversations, unions tags, appends notes and deletes the duplicate |
+
+Identity is the browser token (the same visitor row on the same browser); the phone/email is
+whatever the visitor gave — so merging is offered as a button, never silently.
+
+---
+
 **Agents** are PocketBase users: admin panel → `/_/` → **Collections → users → New record** (email,
 password, name, role, signature). Only the superuser can create them — there is no public sign-up.
 
@@ -327,7 +346,10 @@ Handlers live in `pb_hooks/chatlite.pb.js`; the shared logic (automations, menus
 
 ### Automations (after every visitor message, while the bot is on)
 
-1. **Menus** — clickable options shown in the widget; picking one replies, opens a **submenu**
+1. **Menus** — clickable options shown in the widget; picking one replies, opens a **submenu**,
+   hands off, or **asks for the phone / email** (*When picked: ask for WhatsApp / ask for email* in
+   the option editor — the next message is stored on the visitor as the phone (normalised with the
+   site's `dial_code`) or email, tagged `lead`)
    (⚙ → Bot → *Submenú*, one nesting level) or hands off to a human (`handoff: true` → bot off).
    Greetings like *hola* / *hey* open the menu; typing `1`, `2`… also works.
 2. **Business hours** — outside `hours` (site-local, `utc_offset`) send the away message once, tag

@@ -186,6 +186,39 @@ function htmlEsc(s) {
   });
 }
 
+/** Digits-only phone in international form (for wa.me and for matching). */
+function normalizePhone(raw, dialCode) {
+  var s = String(raw || "").trim();
+  if (!s) return "";
+  var digits = s.replace(/\D/g, "");
+  if (!digits) return "";
+  if (s.charAt(0) === "+") return digits;
+  var cc = String(dialCode || "").replace(/\D/g, "");
+  if (cc && digits.indexOf(cc) !== 0) return cc + digits;
+  return digits;
+}
+
+/** Bot lines for the "ask for phone / email" step (site language). */
+function askText(site, kind, which) {
+  var es = String(site.getString("lang") || "") === "es";
+  if (kind === "phone") {
+    if (which === "again") return es
+      ? "Mmm, eso no parece un n\u00famero de WhatsApp. \u00bfMe lo pas\u00e1s con el c\u00f3digo de pa\u00eds? (ej. +503 7123 4567)"
+      : "Hmm, that doesn't look like a phone number. Could you send it with the country code? (e.g. +503 7123 4567)";
+    if (which === "done") return es
+      ? "\u00a1Gracias! Ya tengo tu n\u00famero. Si quer\u00e9s, seguimos por WhatsApp."
+      : "Thanks! I have your number. We can continue on WhatsApp if you like.";
+    return es ? "\u00bfCu\u00e1l es tu n\u00famero de WhatsApp?" : "What's your WhatsApp number?";
+  }
+  if (which === "again") return es
+    ? "Mmm, eso no parece un correo. \u00bfMe lo pas\u00e1s de nuevo?"
+    : "Hmm, that doesn't look like an email. Could you send it again?";
+  if (which === "done") return es
+    ? "\u00a1Gracias! Ya tengo tu correo."
+    : "Thanks! I have your email.";
+  return es ? "\u00bfCu\u00e1l es tu correo electr\u00f3nico?" : "What's your email address?";
+}
+
 /** The app's public base URL (PocketBase meta.appURL), no trailing slash. */
 function appBaseUrl() {
   try {
@@ -434,6 +467,46 @@ function matchMenuItem(text, items) {
 function runAutomations(site, visitor, conv, text) {
   var lower = text.toLowerCase();
 
+  // 0a. the bot asked for a phone / email — read the answer first
+  var awaiting = String(conv.getString("awaiting") || "");
+  if (awaiting === "phone" || awaiting === "email") {
+    var answer = String(text || "").trim();
+    if (awaiting === "phone") {
+      var norm = normalizePhone(answer, site.getString("dial_code"));
+      if (norm.length >= 8 && norm.length <= 15) {
+        visitor.set("phone", norm);
+        visitor.set("last_seen", new Date().toISOString());
+        $app.save(visitor);
+        conv.set("awaiting", "");
+        $app.save(conv);
+        addTag(conv, "lead");
+        addMessage(conv, "bot", askText(site, "phone", "done"));
+        return;
+      }
+    } else {
+      var em = answer.match(/[\w.+-]+@[\w-]+\.[\w.]+/);
+      if (em) {
+        visitor.set("email", em[0].toLowerCase());
+        visitor.set("last_seen", new Date().toISOString());
+        $app.save(visitor);
+        conv.set("awaiting", "");
+        $app.save(conv);
+        addTag(conv, "lead");
+        addMessage(conv, "bot", askText(site, "email", "done"));
+        return;
+      }
+    }
+    // not a valid answer: let "menu" / "hola" / a numbered option escape, else ask again
+    var lowAns = answer.toLowerCase();
+    var escape = ["menu", "men\u00fa", "inicio", "hola", "hi", "hello", "buenas"];
+    if (escape.indexOf(lowAns) === -1 && !/^\d{1,2}(\.|\s|$)/.test(answer)) {
+      addMessage(conv, "bot", askText(site, awaiting, "again"));
+      return;
+    }
+    conv.set("awaiting", "");
+    $app.save(conv);
+  }
+
   // 0. menus: home keyword, or pick of the last menu's options
   var menu = getMenu(site);
   if (menu) {
@@ -457,6 +530,12 @@ function runAutomations(site, visitor, conv, text) {
       var hit = matchMenuItem(text, curItems);
       if (hit) {
         if (hit.tag) addTag(conv, hit.tag);
+        if (hit.ask === "phone" || hit.ask === "email") {
+          conv.set("awaiting", hit.ask);
+          $app.save(conv);
+          addMessage(conv, "bot", hit.reply || askText(site, hit.ask));
+          return;
+        }
         if (hit.handoff) {
           addMessage(conv, "bot", hit.reply || menu.handoff_message || "Te paso con una persona del equipo.", null, hit.link || null);
           conv.set("bot", false);
@@ -540,7 +619,8 @@ function runAutomations(site, visitor, conv, text) {
     captured = true;
   }
   if (phone) {
-    visitor.set("phone", phone[0].trim());
+    var pn = normalizePhone(phone[0], site.getString("dial_code"));
+    visitor.set("phone", pn || phone[0].trim());
     captured = true;
   }
   if (captured) {
@@ -721,6 +801,7 @@ module.exports = {
   runTimers: runTimers,
   campaignClick: campaignClick,
   readJSONField: readJSONField,
+  normalizePhone: normalizePhone,
   siteNow: siteNow,
   getMenu: getMenu,
   sendMenu: sendMenu,
