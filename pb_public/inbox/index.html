@@ -154,8 +154,10 @@
   .fld input, .fld select, .rule textarea, .rule input, .rule select, .hrow input { background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:8px 10px; font:inherit; outline:none; }
   .fld input:focus, .rule textarea:focus, .rule input:focus, .hrow input:focus { border-color:var(--accent); }
   .chk { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text); }
-  .hrow { display:flex; align-items:center; gap:10px; padding:3px 0; }
+  .hrow { display:flex; align-items:center; gap:10px; padding:3px 0; flex-wrap:wrap; }
   .hrow .chk { min-width:120px; }
+  .hrow input[type="time"] { min-width:0; flex:1 1 96px; max-width:130px; }
+  @media (max-width: 520px) { .hrow .chk { min-width:96px; } }
   .rule { border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px; margin-bottom:8px; background:var(--panel2); }
   .rule textarea { min-height:56px; resize:vertical; }
   .mrow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
