@@ -174,6 +174,11 @@ Any menu option can ask for a detail instead of just replying: **⚙ → Bot →
 
 Each option also has its own **Pregunta propia / Own question (optional)** field (`ask_prompt`) — e.g. *"¿Qué marca, modelo y año?"* — which wins over the generic question for that button.
 
+**Ask and hand off together** — an option can be both: mark it *Hand off to human* **and** set
+*Al elegirla* (e.g. *ask for their name*). The bot asks first, then hands off — whether the visitor
+answers, presses *No, gracias*, or misses twice. That is how *"Talk to a human"* in the ThinkCloud menu
+collects the name before the chat lands in the Queue.
+
 What the visitor sees:
 
 1. the option's **reply** (what it is about), then

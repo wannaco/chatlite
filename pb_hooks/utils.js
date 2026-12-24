@@ -554,6 +554,60 @@ function matchMenuItem(text, items) {
 }
 
 /**
+ * Hand the conversation to a human: bot off, queued as pending, tagged
+ * `handoff`, and the webhook fires the card (what it's about + transcript +
+ * the Open-in-inbox link).
+ */
+function performHandoff(site, visitor, conv, item, menu) {
+  var hit = item || {};
+  addMessage(conv, "bot", hit.reply || (menu && menu.handoff_message) || "Te paso con una persona del equipo.", null, hit.link || null);
+  conv.set("bot", false);
+  conv.set("status", "pending");   // waiting for a human -> shows in the queue
+  $app.save(conv);
+  addTag(conv, "handoff");
+
+  // notify: what the chat is about + the last messages + a link to the inbox
+  var hist = messagesOf(conv.id, false);
+  var tail = hist.slice(Math.max(0, hist.length - 8)).map(function (m) {
+    return { role: m.role, text: String(m.body || "").slice(0, 300) };
+  });
+  var base = appBaseUrl();
+  notifyWebhook(site, {
+    event: "chatlite.handoff",
+    site: site.getString("name"),
+    lang: site.getString("lang") || "en",
+    conversation: conv.id,
+    option: hit.label || hit.key || "",
+    page: visitor.getString("page") || "",
+    tags: readJSONField(conv, "tags", []),
+    visitor: {
+      name: visitor.getString("name"),
+      email: visitor.getString("email"),
+      phone: visitor.getString("phone"),
+      page: visitor.getString("page"),
+    },
+    messages: tail,
+    url: base ? base + "/inbox/?conv=" + conv.id : "",
+  });
+}
+
+/**
+ * An option that both asks for something and hands off to a human
+ * (e.g. "Talk to a human" -> asks the name): once the question is answered,
+ * declined, or given up on, the hand-off runs.
+ */
+function handoffAfterAsk(site, visitor, conv) {
+  var key = String(conv.getString("awaiting_key") || "");
+  if (!key) return false;
+  var menu = getMenu(site);
+  if (!menu) return false;
+  var item = findMenuItem(menu, key);
+  if (!item || !item.handoff) return false;
+  performHandoff(site, visitor, conv, item, menu);
+  return true;
+}
+
+/**
  * The backend automations, run after every visitor message while the
  * conversation is still on the bot:
  *   - away message outside business hours (once per conversation)
@@ -575,6 +629,7 @@ function runAutomations(site, visitor, conv, text) {
       conv.set("awaiting_tries", 0);
       $app.save(conv);
       addMessage(conv, "bot", askText(site, awaiting, "declined"));
+      handoffAfterAsk(site, visitor, conv);
       return;
     }
 
@@ -588,6 +643,7 @@ function runAutomations(site, visitor, conv, text) {
         $app.save(conv);
         addTag(conv, "lead");
         addMessage(conv, "bot", askText(site, "phone", "done"));
+        handoffAfterAsk(site, visitor, conv);
         return;
       }
     } else if (awaiting === "name") {
@@ -600,6 +656,7 @@ function runAutomations(site, visitor, conv, text) {
         $app.save(conv);
         addTag(conv, "lead");
         addMessage(conv, "bot", askText(site, "name", "done"));
+        handoffAfterAsk(site, visitor, conv);
         return;
       }
     } else if (awaiting === "text") {
@@ -619,6 +676,7 @@ function runAutomations(site, visitor, conv, text) {
         conv.set("awaiting_tries", 0);
         $app.save(conv);
         addMessage(conv, "bot", askText(site, "text", "done"));
+        handoffAfterAsk(site, visitor, conv);
         return;
       }
     } else {
@@ -631,6 +689,7 @@ function runAutomations(site, visitor, conv, text) {
         $app.save(conv);
         addTag(conv, "lead");
         addMessage(conv, "bot", askText(site, "email", "done"));
+        handoffAfterAsk(site, visitor, conv);
         return;
       }
     }
@@ -649,6 +708,7 @@ function runAutomations(site, visitor, conv, text) {
         conv.set("awaiting_tries", 0);
         $app.save(conv);
         addMessage(conv, "bot", askText(site, awaiting, "declined"));
+        handoffAfterAsk(site, visitor, conv);
         return;
       }
       conv.set("awaiting_tries", tries);
@@ -704,37 +764,10 @@ function runAutomations(site, visitor, conv, text) {
           return;
         }
         if (hit.handoff) {
-          addMessage(conv, "bot", hit.reply || menu.handoff_message || "Te paso con una persona del equipo.", null, hit.link || null);
-          conv.set("bot", false);
-          conv.set("status", "pending");   // waiting for a human -> shows in the queue
-          $app.save(conv);
-          addTag(conv, "handoff");
-
-          // notify: what the chat is about + the last messages + a link to the inbox
-          var hist = messagesOf(conv.id, false);
-          var tail = hist.slice(Math.max(0, hist.length - 8)).map(function (m) {
-            return { role: m.role, text: String(m.body || "").slice(0, 300) };
-          });
-          var base = appBaseUrl();
-          notifyWebhook(site, {
-            event: "chatlite.handoff",
-            site: site.getString("name"),
-            lang: site.getString("lang") || "en",
-            conversation: conv.id,
-            option: hit.label || hit.key || "",
-            page: visitor.getString("page") || "",
-            tags: readJSONField(conv, "tags", []),
-            visitor: {
-              name: visitor.getString("name"),
-              email: visitor.getString("email"),
-              phone: visitor.getString("phone"),
-              page: visitor.getString("page"),
-            },
-            messages: tail,
-            url: base ? base + "/inbox/?conv=" + conv.id : "",
-          });
+          performHandoff(site, visitor, conv, hit, menu);
           return;
         }
+
         if (hit.submenu && hit.submenu.length) {
           addMessage(conv, "bot", hit.reply || hit.label || "Elegí una opción:", null, hit.link || null);
           sendMenu(conv, { prompt: hit.submenu_prompt || "Elegí una opción:", items: hit.submenu }, site, mpath.concat([String(hit.key)]));
