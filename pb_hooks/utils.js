@@ -533,7 +533,9 @@ function runAutomations(site, visitor, conv, text) {
         if (hit.ask === "phone" || hit.ask === "email") {
           conv.set("awaiting", hit.ask);
           $app.save(conv);
-          addMessage(conv, "bot", hit.reply || askText(site, hit.ask));
+          // the option's reply (what this is about) first, then the question
+          if (hit.reply) addMessage(conv, "bot", hit.reply);
+          addMessage(conv, "bot", askText(site, hit.ask));
           return;
         }
         if (hit.handoff) {
