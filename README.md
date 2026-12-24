@@ -490,6 +490,21 @@ Per site in **⚙ → Temporizadores** (`chat_sites.timers`); all three are in *
 
 A new visitor message (or a new agent reply) resets the follow-up for that conversation; the reminder resets on a visitor message (`followup_sent` / `reminder_sent`). The *Mensaje de seguimiento* field shows a **live preview** of the bubble the visitor will see.
 
+### Timezone and business hours
+
+⚙ → **Hours** starts with a **timezone** select (the IANA list: `America/El_Salvador`,
+`Europe/Madrid`, …). The hours below it are evaluated **in that timezone** — without it they would be
+read as UTC (the server's clock).
+
+- Saving the tab stores `chat_sites.timezone` (the zone name) **and** `chat_sites.utc_offset` (the
+  zone's current offset in hours — fractional ones like `+5.5` included). The hook (`siteNow()`)
+  uses `utc_offset`, because PocketBase's JSVM has no timezone database.
+- Under the select you see *"Now in that zone: 14:30 (UTC−06)"*. If the stored offset no longer
+  matches today's (daylight saving moved it) the line says so — **save** to refresh it.
+- A new site created from the sidebar starts on the browser's own timezone.
+- Day names/rows use the site's local day, `hours` keys `"0"`–`"6"` (0 = Sunday), each
+  `[["08:00","18:00"]]`, `[]` = closed.
+
 ### Submenus and navigation (Back / Main menu)
 
 A submenu message carries the submenu's options **plus ghost navigation buttons** (rendered under

@@ -150,8 +150,9 @@ function publicSite(site) {
 
 // Local time at the site (hours are stored in the site's own local time)
 function siteNow(site) {
-  var offset = site.getInt("utc_offset");
-  if (!offset && offset !== 0) offset = 0;
+  // fractional offsets (e.g. +5.5 for India) must survive -> getFloat
+  var offset = site.getFloat("utc_offset");
+  if (isNaN(offset)) offset = 0;
   return new Date(Date.now() + offset * 3600 * 1000);
 }
 

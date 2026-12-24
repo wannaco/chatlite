@@ -430,6 +430,9 @@
       aMsgs: 'Mensajes', aName: 'Nombre del sitio', aGreeting: 'Saludo (primer mensaje del bot)', aAway: 'Mensaje fuera de horario',
       aWa: 'WhatsApp (solo números, con país)', aAccent: 'Color de acento', aWebhook: 'Webhook de notificación (n8n…)',
       aBotOn: 'Bot activo', aSiteOn: 'Sitio activo', aHours: 'Horario de atención', aRules: 'Reglas de palabras clave',
+      aTz: 'Zona horaria', aTzUtc: 'UTC (sin zona)', aTzNow: 'Ahora en esa zona:',
+      aTzStale: 'El offset guardado no coincide con el de hoy \u2014 guard\u00e1 para actualizarlo',
+      aTzHint: 'Los horarios de abajo se evalúan en esta zona.',
       aAddRule: '+ Agregar regla', aKw: 'palabras clave, separadas por coma', aReply: 'respuesta del bot', aTag: 'etiqueta (pricing…)',
       fContacts: 'Contactos', cSearch: 'Buscar nombre, teléfono o correo…', cNoContacts: 'Sin contactos', cSeen: 'visto',
       aMenuHint: 'Cada botón puede: responder un texto, pedir un dato (WhatsApp, correo, nombre o una pregunta), mostrar un formulario de varios campos, pasar a una persona o abrir un submenú.',
@@ -487,6 +490,9 @@
       aMsgs: 'Messages', aName: 'Site name', aGreeting: 'Greeting (first bot message)', aAway: 'Away message',
       aWa: 'WhatsApp (digits only, with country code)', aAccent: 'Accent colour', aWebhook: 'Notification webhook (n8n…)',
       aBotOn: 'Bot enabled', aSiteOn: 'Site enabled', aHours: 'Business hours', aRules: 'Keyword rules',
+      aTz: 'Timezone', aTzUtc: 'UTC (no zone)', aTzNow: 'Now in that zone:',
+      aTzStale: 'the saved offset does not match today\u2019s \u2014 save to update it',
+      aTzHint: 'The hours below are evaluated in this timezone.',
       aAddRule: '+ Add rule', aKw: 'keywords, comma separated', aReply: 'bot reply', aTag: 'tag (pricing…)',
       fContacts: 'Contacts', cSearch: 'Search name, phone or email…', cNoContacts: 'No contacts', cSeen: 'seen',
       aMenuHint: 'Each button can: reply with text, ask for something (WhatsApp, email, name or a question), show a multi-field form, hand off to a person, or open a submenu.',
@@ -1009,7 +1015,11 @@
       api('POST', '/api/collections/chat_sites/records', {
         name: nm, site_key: key,
         greeting: t2('newSiteGreeting'),
-        enabled: true, bot_enabled: true, lang: LANG, utc_offset: 0, accent: '#0099e5'
+        enabled: true, bot_enabled: true, lang: LANG, accent: '#0099e5',
+        timezone: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })(),
+        utc_offset: (function () {
+          try { return -(new Date().getTimezoneOffset() / 60); } catch (e) { return 0; }
+        })()
       }).then(function (rec) {
         siteFilter = rec.id;
         loadMeta(); renderList();
@@ -1724,6 +1734,41 @@
     }
   }
 
+  // ── timezone helpers (the browser knows IANA zones; the PB JSVM does not) ──
+  var TZ_FALLBACK = ['UTC', 'America/El_Salvador', 'America/Guatemala', 'America/Mexico_City', 'America/Bogota',
+    'America/Lima', 'America/Santiago', 'America/Argentina/Buenos_Aires', 'America/Sao_Paulo', 'America/New_York',
+    'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Madrid', 'Europe/Paris',
+    'Europe/Berlin', 'Africa/Lagos', 'Africa/Johannesburg', 'Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore',
+    'Asia/Tokyo', 'Australia/Sydney', 'Pacific/Auckland'];
+  function tzList() {
+    try { if (Intl.supportedValuesOf) { var a = Intl.supportedValuesOf('timeZone'); if (a && a.length > 20) return a; } } catch (e) {}
+    return TZ_FALLBACK;
+  }
+  /** current UTC offset (hours, may be fractional) of an IANA zone; null if unknown */
+  function tzOffsetHours(tz) {
+    if (!tz) return 0;
+    try {
+      var d = new Date();
+      var parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour12: false, year: 'numeric',
+        month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(d);
+      var o = {};
+      for (var i = 0; i < parts.length; i++) o[parts[i].type] = parts[i].value;
+      var asUTC = Date.UTC(+o.year, +o.month - 1, +o.day, (+o.hour) % 24, +o.minute, +o.second);
+      return Math.round((asUTC - d.getTime()) / 36e5 * 100) / 100;
+    } catch (e) { return null; }
+  }
+  function tzNowLabel(tz) {
+    try {
+      return new Intl.DateTimeFormat('es-SV', { timeZone: tz || undefined, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+    } catch (e) { return ''; }
+  }
+  function tzOffsetLabel(off) {
+    var sign = off < 0 ? '\u2212' : '+';
+    var abs = Math.abs(Number(off) || 0);
+    var h = Math.floor(abs), m = Math.round((abs - h) * 60);
+    return 'UTC' + sign + (h < 10 ? '0' : '') + h + (m ? ':' + (m < 10 ? '0' : '') + m : '');
+  }
+
   function renderAutomTabs() {
     var wrap = document.getElementById('automTabs');
     if (!wrap) return;
@@ -1807,7 +1852,16 @@
       '<button type="button" class="logout" id="addRule">' + t2('aAddRule') + '</button></div>';
 
     // 3 · hours + away message
-    var pHours = '<div class="sec"><h4>' + t2('aHours') + '</h4>';
+    var tzCur = s.timezone || '';
+    var tzZones = tzList();
+    if (tzCur && tzZones.indexOf(tzCur) === -1) tzZones = [tzCur].concat(tzZones);
+    var tzOpts = '<option value="">' + esc(t2('aTzUtc')) + '</option>' + tzZones.map(function (z) {
+      return '<option value="' + esc(z) + '"' + (z === tzCur ? ' selected' : '') + '>' + esc(z) + '</option>';
+    }).join('');
+    var pHours = '<div class="sec"><h4>' + t2('aHours') + '</h4>' +
+      '<label class="fld">' + t2('aTz') + '<select id="f_timezone">' + tzOpts + '</select></label>' +
+      '<div class="hint" id="tzHint"></div>' +
+      '<div class="hint">' + t2('aTzHint') + '</div>';
     var days = [t2('d0'), t2('d1'), t2('d2'), t2('d3'), t2('d4'), t2('d5'), t2('d6')];
     for (var d = 0; d < 7; d++) {
       var arr = hours[String(d)] || [];
@@ -1898,6 +1952,21 @@
     (automCanned || []).forEach(function (c) { cl.appendChild(cannedRowEl(c)); });
     document.getElementById('addCanned').addEventListener('click', function () { cl.appendChild(cannedRowEl({})); });
 
+    var tzSel = document.getElementById('f_timezone');
+    var tzHintEl = document.getElementById('tzHint');
+    function updTzHint() {
+      if (!tzSel || !tzHintEl) return;
+      var z = tzSel.value;
+      var off = tzOffsetHours(z);
+      var saved = (automSite && automSite.utc_offset !== undefined && automSite.utc_offset !== null)
+        ? Number(automSite.utc_offset) : 0;
+      var txt = t2('aTzNow') + ' ' + tzNowLabel(z);
+      if (off !== null) txt += ' (' + tzOffsetLabel(off) + ')';
+      txt += '.';
+      if (off !== null && Math.abs(off - saved) > 0.01) txt += ' ' + t2('aTzStale') + ' (' + tzOffsetLabel(saved) + ').';
+      tzHintEl.textContent = txt;
+    }
+    if (tzSel) { tzSel.addEventListener('change', updTzHint); updTzHint(); }
     var tmMsg = document.getElementById('f_t_idle_msg');
     var tmPrev = document.getElementById('tmPreview');
     function updTmPrev() {
@@ -1989,6 +2058,12 @@
       bot_enabled: document.getElementById('f_bot').checked,
       enabled: document.getElementById('f_enabled').checked,
       hours: hours,
+      timezone: (document.getElementById('f_timezone') || {}).value || '',
+      utc_offset: (function () {
+        var z = (document.getElementById('f_timezone') || {}).value || '';
+        var o = tzOffsetHours(z);
+        return (o === null) ? ((automSite && automSite.utc_offset) || 0) : o;
+      })(),
       rules: rules,
       timers: {
         idle_minutes: parseFloat(gv('f_t_idle_min')) || 0,
