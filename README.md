@@ -104,7 +104,7 @@ Optional attributes:
 | Campaigns (popup on a page) | sidebar 📣 **Campañas** — name, enabled, URL rules, delay in seconds, message, image, CTA (open chat with a prefilled text, or open a link), once per visitor; impressions / clicks on each card |
 | Take over / give back the bot | **Bot: …** button in the thread header |
 | Site filter | dropdown at the top of the sidebar |
-| Desktop notifications | **🔕 / 🔔** button (while the inbox tab is open) |
+| Desktop notifications | **🔕 / 🔔** button — browser notifications, only while the inbox tab is open (see *Notifications*) |
 | Everything about the bot | **⚙ Automatizaciones** — tabs *Sitio y widget · Bot · Horario · Temporizadores · Notificaciones · Equipo · Avanzado* (site selector in its header) |
 
 **Agents** are PocketBase users: admin panel → `/_/` → **Collections → users → New record** (email,
@@ -112,17 +112,83 @@ password, name, role, signature). Only the superuser can create them — there i
 
 ---
 
-## Notifications on your phone
+## Notifications
 
-In the inbox **⚙ → Webhook**, paste one of these:
+Two channels: the **🔔 in the inbox** (a browser notification, only while the inbox tab is open)
+and a **webhook** that pushes to wherever the team works — Google Chat, Slack, Discord, ntfy on a
+phone, or your own endpoint (n8n / Zapier).
 
-- **ntfy** (free phone push): create a topic in the ntfy app, then `https://ntfy.sh/<your-long-topic>`
-- **Google Chat**: Space → Apps & integrations → Webhooks → copy URL
-- **Slack** / **Discord**: their incoming-webhook URL
-- **n8n / Zapier / your own endpoint**: any other URL gets the raw JSON
-  `{event:"chatlite.lead"|"chatlite.message", site, conversation, visitor, message}`
+### What triggers a notification
 
-The format is detected from the URL — nothing else to configure.
+| Event | Fires when | Silent when |
+|---|---|---|
+| `chatlite.handoff` | the visitor picks a menu option marked **Hand off to human** — the bot switches off and the chat lands in the **Queue** | — |
+| `chatlite.message` | the visitor writes while the bot is off and **nobody is handling the chat** | the chat is **assigned**, or an **agent has already replied** in it |
+| `chatlite.lead` | an email or phone number is captured from a visitor message (bot on) | — |
+| `chatlite.reminder` | a chat has been waiting for a human for `pending_minutes` (⚙ → Timers, 0 = off) | `pending_minutes` is 0, or the chat was answered |
+
+Agent messages, bot messages, the idle follow-up, campaign clicks, and a brand-new visitor's
+greeting / menu picks never notify.
+
+That second column is what keeps a shared space quiet: two agents can be in it — a chat only pings
+while it is waiting for *someone*; the moment it is assigned or answered, it goes silent. (An agent
+reply also sets the assignee, so the two conditions usually coincide.)
+
+### Turn events on or off — ⚙ → Notifications → *Notify me when*
+
+Four checkboxes, per site:
+
+| Checkbox | Event |
+|---|---|
+| A visitor asks for a human | `handoff` |
+| A visitor leaves an email or phone | `lead` |
+| A visitor writes while the bot is off | `message` |
+| A conversation is waiting (reminder) | `reminder` |
+
+Stored as `chat_sites.notify_events = ["handoff","lead","message","reminder"]`.
+**Unset = all four on** (the default); an empty list = nothing on.
+
+### Where to send it — ⚙ → Notifications → *Notification webhook*
+
+Paste one URL; the format is detected from it:
+
+| URL | Body |
+|---|---|
+| `https://chat.googleapis.com/v1/spaces/<id>/messages?key=…&token=…` (Space → *Apps & integrations* → *Webhooks*) | **hand-off → a card**, everything else plain text. The card shows the topic (menu option), page, email/phone, tags, the last 8 messages and an **Open in inbox** button → `<appURL>/inbox/?conv=<id>` |
+| `https://ntfy.sh/<long-topic>` (or a self-hosted ntfy) — the ntfy app on a phone | plain text + `Title`, `Priority` (`high` for leads) and `Tags` headers |
+| `https://hooks.slack.com/…` | `{"text": "…"}` |
+| `https://discord.com/api/webhooks/…` | `{"content": "…"}` |
+| anything else (n8n, Zapier, your endpoint) | the raw JSON payload |
+
+Raw JSON for a hand-off:
+
+```json
+{ "event": "chatlite.handoff", "site": "ThinkCloud", "lang": "en",
+  "conversation": "e18qxx547hjmyc3", "option": "Talk to a human",
+  "page": "https://thinkcloud.dev/", "tags": ["menu", "handoff"],
+  "visitor": { "name": "", "email": "", "phone": "", "page": "https://thinkcloud.dev/" },
+  "messages": [ { "role": "visitor", "text": "6. Talk to a human" } ],
+  "url": "https://chat.thinkcloud.dev/inbox/?conv=e18qxx547hjmyc3" }
+```
+
+`chatlite.message` and `chatlite.reminder` carry `{event, site, conversation, visitor, message}`;
+`chatlite.lead` adds `visitor.page`.
+
+The **Open in inbox** link is built from PocketBase's `appURL` — set it once under
+`/_/` → *Settings* → *Application URL*; without it the card has no link. The inbox opens on that
+conversation (`?conv=<id>`) and keeps the id in the address bar so the link can be copied.
+
+### Things to know
+
+- **One webhook per site** — Google Chat *or* ntfy, not both (multiple targets are not built yet);
+  to change provider, replace the URL.
+- **The URL is a secret** — anyone holding it can post to the space; an ntfy topic *is* the
+  credential, so make it long and random.
+- **🔕 / 🔔 in the inbox** is the browser Notification API — it only works **while the inbox tab is
+  open** (it listens to the realtime stream). There is no service worker / Web Push in ChatLite;
+  for a phone that buzzes with the app closed, use the ntfy or Google Chat webhook.
+- The card / text language follows the site's `lang` (`es` → Spanish labels).
+- The *Unanswered pending reminder* minutes live in **⚙ → Timers** (not in the Notifications tab).
 
 ---
 
@@ -267,7 +333,7 @@ queue is exactly the conversations waiting for a human.
 
 | Collection | Purpose |
 |---|---|
-| `chat_sites` | one row per website: `site_key`, `name`, `lang`, `greeting`, `menu`, `hours`, `rules`, `timers`, `utc_offset`, `whatsapp`, `accent`, `notify_webhook`, `bot_enabled`, `enabled` |
+| `chat_sites` | one row per website: `site_key`, `name`, `lang`, `greeting`, `menu`, `hours`, `rules`, `timers`, `utc_offset`, `whatsapp`, `accent`, `notify_webhook`, `notify_events`, `bot_enabled`, `enabled` |
 | `chat_visitors` | one per browser: `site`, `token`, `name`, `email`, `phone`, `page`, `last_seen` |
 | `chat_conversations` | `site`, `visitor`, `status`, `bot`, `assignee`, `agent`, `tags`, `unread_agent`, `last_message_at`, `followup_sent`, `reminder_sent` |
 | `chat_messages` | `conversation`, `role` (`visitor`/`bot`/`agent`/`note`), `body`, `options` |
