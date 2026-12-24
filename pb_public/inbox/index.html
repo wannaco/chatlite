@@ -28,10 +28,13 @@
   #app.on { display:grid; }
 
   aside { border-right:1px solid var(--line); background:var(--panel); display:flex; flex-direction:column; min-height:0; min-width:0; }
-  .side-head { padding:14px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; }
+  .side-head { padding:12px 14px; border-bottom:1px solid var(--line); display:flex; flex-direction:column; align-items:stretch; gap:10px; }
   .side-head b { font-size:15px; }
   .side-head small { color:var(--dim); display:block; font-size:11.5px; }
-  .logout { background:none; border:1px solid var(--line); color:var(--dim); border-radius:7px; padding:4px 9px; font-size:12px; }
+  .side-title { min-width:0; }
+  .side-actions { display:flex; gap:6px; flex-wrap:wrap; }
+  .side-actions .logout { flex:1 1 auto; white-space:nowrap; text-align:center; }
+  .logout { background:none; border:1px solid var(--line); color:var(--dim); border-radius:7px; padding:5px 9px; font-size:12px; }
   .logout:hover { color:var(--text); }
   .filters { padding:10px 12px; border-bottom:1px solid var(--line); display:flex; gap:6px; }
   .filters button { flex:1; background:transparent; border:1px solid var(--line); color:var(--dim); border-radius:7px; padding:5px 0; font-size:12px; }
@@ -91,9 +94,9 @@
   .bubble .r { display:block; font-size:10.5px; color:var(--dim); margin-top:3px; }
   .bubble .lcard { display:flex; gap:8px; margin-top:6px; padding:5px; border:1px solid var(--line); border-radius:8px; text-decoration:none; color:var(--text); background:var(--ink); white-space:normal; }
   .bubble .lcard:hover { border-color:var(--accent); }
-  .bubble .lcard img { width:56px; height:56px; object-fit:cover; border-radius:6px; flex:0 0 auto; background:var(--panel); }
-  .bubble .lcard-b { min-width:0; display:flex; flex-direction:column; gap:1px; }
-  .bubble .lcard-t { font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:260px; }
+  .bubble .lcard img { width:64px; height:64px; object-fit:cover; border-radius:6px; flex:0 0 auto; background:var(--panel); }
+  .bubble .lcard-b { min-width:0; flex:1 1 auto; display:flex; flex-direction:column; gap:1px; }
+  .bubble .lcard-t { font-size:12.5px; font-weight:600; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .bubble .lcard-d { font-size:11.5px; color:var(--dim); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .bubble .lcard-u { font-size:10.5px; color:var(--dim); }
 
@@ -198,8 +201,8 @@
 <div id="app">
   <aside>
     <div class="side-head">
-      <div><b data-i18n="conversations">Conversaciones</b><small id="siteLabel">ChatLite</small><span class="status" id="conn"><i></i><span id="connText" data-i18n="connecting">conectando…</span></span></div>
-      <div style="display:flex;gap:6px">
+      <div class="side-title"><b data-i18n="conversations">Conversaciones</b><small id="siteLabel">ChatLite</small><span class="status" id="conn"><i></i><span id="connText" data-i18n="connecting">conectando…</span></span></div>
+      <div class="side-actions">
         <button class="logout" id="notifBtn" title="Desktop notifications">🔕</button>
         <button class="logout" id="langBtn" title="ES / EN">ES</button>
         <button class="logout" id="openCamps" data-i18n-title="cpTitle" title="Campañas">📣</button>
