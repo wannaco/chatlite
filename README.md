@@ -87,6 +87,35 @@ Optional attributes:
 | `data-lang` | the site's `lang` | `es` or `en` widget text |
 | `data-position` | `right` | `right` or `left` corner |
 
+### Open the chat from your own button
+
+The widget exposes three helpers — the equivalent of Chatwoot's `window.$chatwoot.toggle()`:
+
+| Call | What it does |
+|---|---|
+| `window.ChatLite.open()` | open the chat panel |
+| `window.ChatLite.close()` | close it |
+| `window.ChatLite.toggle()` | open if closed, close if open |
+
+```html
+<button type="button" onclick="window.ChatLite && window.ChatLite.toggle()">Chat with us</button>
+```
+
+The script is loaded with `defer`, so if the button can be clicked before it lands, retry briefly:
+
+```html
+<script>
+  function openChat() {
+    if (window.ChatLite) return window.ChatLite.toggle();
+    var tries = 0, iv = setInterval(function () {
+      if (window.ChatLite) { clearInterval(iv); window.ChatLite.toggle(); }
+      else if (++tries > 10) clearInterval(iv);
+    }, 200);
+  }
+</script>
+<button type="button" onclick="openChat()">Chat with us</button>
+```
+
 ---
 
 ## Everyday use (the inbox)
