@@ -201,6 +201,14 @@ function normalizePhone(raw, dialCode) {
 /** Bot lines for the "ask for phone / email" step (site language). */
 function askText(site, kind, which) {
   var es = String(site.getString("lang") || "") === "es";
+  // per-site overrides: chat_sites.ask_texts = { phone_prompt, phone_again, phone_done,
+  //                                                email_prompt, email_again, email_done }
+  var custom = readJSONField(site, "ask_texts", null);
+  if (custom && typeof custom === "object") {
+    var key = kind + "_" + (which === "again" ? "again" : (which === "done" ? "done" : "prompt"));
+    var v = custom[key];
+    if (v && String(v).trim()) return String(v);
+  }
   if (kind === "phone") {
     if (which === "again") return es
       ? "Mmm, eso no parece un n\u00famero de WhatsApp. \u00bfMe lo pas\u00e1s con el c\u00f3digo de pa\u00eds? (ej. +503 7123 4567)"
