@@ -36,7 +36,7 @@
       unavailable: 'El chat no está disponible ahora.',
       connect: 'No se pudo conectar.',
       collectSend: 'Enviar', collectNo: 'No, gracias', collectPhonePh: '+503 7123 4567', collectEmailPh: 'nombre@correo.com',
-      collectNamePh: 'Tu nombre', collectTextPh: 'Tu respuesta'
+      collectNamePh: 'Tu nombre', collectTextPh: 'Tu respuesta', formPick: 'Elegí…'
     },
     en: {
       chat: 'Chat', close: 'Close', open: 'Open chat',
@@ -48,7 +48,7 @@
       unavailable: 'Chat is not available right now.',
       connect: 'Could not connect.',
       collectSend: 'Send', collectNo: 'No, thanks', collectPhonePh: '+503 7123 4567', collectEmailPh: 'name@email.com',
-      collectNamePh: 'Your name', collectTextPh: 'Your answer'
+      collectNamePh: 'Your name', collectTextPh: 'Your answer', formPick: 'Pick\u2026'
     }
   };
   // data-lang on the script tag wins; otherwise the site's `lang` field (default es)
@@ -99,6 +99,13 @@
     '.cl-opts{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:2px 0 6px}',
     '.cl-collect{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px;width:82%;max-width:300px}',
     '.cl-nav{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 8px}',
+    '.cl-frm{display:flex;flex-direction:column;gap:7px;margin:2px 0 8px;width:90%;max-width:320px;background:#fff;border:1px solid #e3e6ea;border-radius:12px;padding:10px}',
+    '.cl-frm-r{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#5b6673}',
+    '.cl-frm-in{border:1px solid #cfd6dd;border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;background:#fff;color:#101318;min-width:0;width:100%}',
+    '.cl-frm-in:focus{outline:none;border-color:var(--cl-accent,#0099e5)}',
+    '.cl-frm-btns{display:flex;gap:6px;margin-top:2px}',
+    '.cl-frm-send{background:var(--cl-accent,#0099e5);color:#fff;border:0;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}',
+    '.cl-frm-no{background:#fff;color:#5b6673;border:1px solid #cfd6dd;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}',
     '.cl-navbtn{background:none;border:0;padding:2px 0;font:inherit;font-size:12.5px;color:var(--cl-accent,#0099e5);text-decoration:underline;cursor:pointer}',
     '.cl-collect-in{flex:1 1 100%;min-width:0;border:1px solid #cfd6dd;border-radius:9px;padding:8px 10px;font:inherit;font-size:13px;background:#fff;color:#101318}',
     '.cl-collect-in:focus{outline:none;border-color:var(--cl-accent,#0099e5)}',
@@ -222,7 +229,33 @@
         }
         html += '</div>';
       }
-      if (i === state.messages.length - 1 && m.collect && m.collect.kind) {
+      if (i === state.messages.length - 1 && m.collect && m.collect.kind === 'form') {
+        var fl = m.collect.fields || [];
+        html += '<div class="cl-frm">';
+        for (var fi = 0; fi < fl.length; fi++) {
+          var f = fl[fi] || {};
+          html += '<label class="cl-frm-r"><span>' + escapeHtml(f.label || f.key || '') + '</span>';
+          if (f.type === 'select') {
+            html += '<select class="cl-frm-in" data-key="' + escapeHtml(f.key || '') + '">' +
+              '<option value="">' + escapeHtml(t('formPick')) + '</option>';
+            var ops = f.options || [];
+            for (var oi = 0; oi < ops.length; oi++) {
+              html += '<option value="' + escapeHtml(ops[oi]) + '">' + escapeHtml(ops[oi]) + '</option>';
+            }
+            html += '</select>';
+          } else {
+            var ftype = f.type === 'number' ? 'number' : (f.type === 'email' ? 'email' : (f.type === 'tel' ? 'tel' : 'text'));
+            html += '<input class="cl-frm-in" data-key="' + escapeHtml(f.key || '') + '" type="' + ftype + '"' +
+              (ftype === 'number' ? ' inputmode="numeric"' : '') +
+              ' placeholder="' + escapeHtml(f.placeholder || '') + '" maxlength="120" autocomplete="off">';
+          }
+          html += '</label>';
+        }
+        html += '<div class="cl-frm-btns">' +
+          '<button type="button" class="cl-frm-send">' + escapeHtml(t('collectSend')) + '</button>' +
+          '<button type="button" class="cl-frm-no">' + escapeHtml(t('collectNo')) + '</button>' +
+          '</div></div>';
+      } else if (i === state.messages.length - 1 && m.collect && m.collect.kind) {
         var kd = m.collect.kind;
         var ck = kd === 'email' ? 'email' : (kd === 'phone' ? 'tel' : 'text');
         var cph = kd === 'email' ? t('collectEmailPh')
@@ -361,11 +394,23 @@
     sendText(text);
   });
 
-  // "No, thanks" on the collect box -> stop asking for the phone / email
-  function declineAsk(label) {
+  // a multi-field form: one Send for all the fields
+  function sendForm(vals) {
     if (state.sending || !state.token) return;
     state.sending = true;
-    post('/api/chat/ask/decline', { token: state.token, label: label || '' })
+    post('/api/chat/form', { token: state.token, values: vals })
+      .then(function (res) {
+        state.sending = false;
+        if (res.ok && res.json.messages) { state.messages = res.json.messages; renderMessages(); }
+      })
+      .catch(function () { state.sending = false; });
+  }
+
+  // "No, thanks" on the collect box -> stop asking for the phone / email
+  function declineAsk(label, kind) {
+    if (state.sending || !state.token) return;
+    state.sending = true;
+    post('/api/chat/ask/decline', { token: state.token, label: label || '', kind: kind || '' })
       .then(function (res) {
         state.sending = false;
         if (res.ok && res.json.messages) { state.messages = res.json.messages; renderMessages(); }
@@ -382,6 +427,22 @@
     // menu navigation (Home / Back)
     var nb = tgt.closest('.cl-navbtn');
     if (nb) { sendText(nb.getAttribute('data-send')); return; }
+    // form card: Send (collects every field at once)
+    var formSend = tgt.closest('.cl-frm-send');
+    if (formSend) {
+      var fbox = formSend.closest('.cl-frm');
+      var vals = {}, any = false, firstEmpty = null;
+      Array.prototype.forEach.call(fbox.querySelectorAll('.cl-frm-in'), function (el) {
+        var v = String(el.value || '').trim();
+        vals[el.getAttribute('data-key') || ''] = v;
+        if (v) any = true; else if (!firstEmpty && el.tagName !== 'SELECT') firstEmpty = el;
+      });
+      if (!any) { if (firstEmpty) firstEmpty.focus(); return; }
+      sendForm(vals);
+      return;
+    }
+    var formNo = tgt.closest('.cl-frm-no');
+    if (formNo) { declineAsk(formNo.textContent.trim(), 'form'); return; }
     // collect box: Send
     var sendEl = tgt.closest('.cl-collect-send');
     if (sendEl) {

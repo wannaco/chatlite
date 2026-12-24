@@ -240,6 +240,17 @@ function askText(site, kind, which, item) {
     var v = custom[key];
     if (v && String(v).trim()) return String(v);
   }
+  if (kind === "form") {
+    if (which === "done") return es
+      ? "\u00a1Gracias! Con eso te armamos el plan."
+      : "Thanks \u2014 that's all we need to put a plan together.";
+    if (which === "declined") return es
+      ? "Sin problema \u2014 lo vemos m\u00e1s adelante."
+      : "No problem \u2014 we can size it later.";
+    return es
+      ? "Dos preguntitas para dimensionarlo:"
+      : "A couple of quick questions so we can size it:";
+  }
   if (kind === "name") {
     if (which === "again") return es
       ? "Mmm, no me quedó el nombre. ¿Me lo escribís de nuevo?"
@@ -752,6 +763,17 @@ function runAutomations(site, visitor, conv, text) {
       var hit = matchMenuItem(text, curItems);
       if (hit) {
         if (hit.tag) addTag(conv, hit.tag);
+        // a small form: several fields collected in one card, one Send
+        if (hit.ask_form && hit.ask_form.length) {
+          if (hit.reply) addMessage(conv, "bot", hit.reply);
+          var fq = String(hit.ask_prompt || "").trim() || askText(site, "form", "prompt");
+          addMessage(conv, "bot", fq, null, null, {
+            kind: "form",
+            option: String(hit.key || ""),
+            fields: hit.ask_form
+          });
+          return;
+        }
         if (hit.ask && ASK_KINDS[hit.ask]) {
           conv.set("awaiting", hit.ask);
           conv.set("awaiting_key", String(hit.key || "").substring(0, 60));

@@ -174,6 +174,35 @@ Any menu option can ask for a detail instead of just replying: **⚙ → Bot →
 
 Each option also has its own **Pregunta propia / Own question (optional)** field (`ask_prompt`) — e.g. *"¿Qué marca, modelo y año?"* — which wins over the generic question for that button.
 
+### A form with several fields (`ask_form`)
+
+When the questions are a **fixed set** — no branching — collect them in one go instead of asking one
+bubble at a time. On the menu item:
+
+```json
+{ "key": "google-workspace-migrati", "label": "Google Workspace migration",
+  "reply": "We migrate Gmail, Drive, Calendar and Contacts — …",
+  "ask_prompt": "A couple of quick questions so we can size it:",
+  "ask_form": [
+    { "key": "source_platform", "label": "Source platform", "type": "select",
+      "options": ["Google Workspace", "Microsoft 365", "Dropbox", "On-prem / IMAP", "Not sure"] },
+    { "key": "mailboxes", "label": "How many mailboxes?", "type": "number", "placeholder": "25" },
+    { "key": "storage", "label": "Roughly how much data?", "type": "select",
+      "options": ["Under 50 GB", "100 GB – 1 TB", "1–5 TB", "5 TB+", "Not sure"] }
+  ] }
+```
+
+- The widget renders one **card** under the question: a labelled input per field (`text`, `number`,
+  `email`, `tel`, or `select` with `options`), then **Enviar / Send** and **No, gracias / No, thanks**.
+- `POST /api/chat/form {token, values}` stores every answered field in `chat_visitors.answers` (keyed
+  by the field's `key`), adds a readable summary to the thread (visitor side) and confirms with the
+  `form_done` text. *No, gracias* posts to the decline route with `kind: "form"` (`form_declined`).
+- `ask_prompt` is the line above the card (falls back to a built-in "A couple of quick questions…").
+- The ⚙ menu editor does not edit `ask_form` — it lives in the menu JSON (`/_/` → `chat_sites`) and is
+  preserved when the menu is saved from the inbox.
+- No phone ask needed here: a phone belongs later (a hand-off option, or *Pricing*), not as the first
+  thing a visitor is asked for.
+
 **Ask and hand off together** — an option can be both: mark it *Hand off to human* **and** set
 *Al elegirla* (e.g. *ask for their name*). The bot asks first, then hands off — whether the visitor
 answers, presses *No, gracias*, or misses twice. That is how *"Talk to a human"* in the ThinkCloud menu

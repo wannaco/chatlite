@@ -1318,6 +1318,17 @@
   }
   function collectMenu() {
     var used = {}, out = [];
+    // ask_form (multi-field cards) is edited in the record JSON, not here — keep it
+    var oldMenu = (automSite && automSite.menu) || null;
+    if (typeof oldMenu === 'string') { try { oldMenu = JSON.parse(oldMenu); } catch (e) { oldMenu = null; } }
+    var formByLabel = {};
+    Array.prototype.forEach.call((oldMenu && oldMenu.items) || [], function (it) {
+      if (!it || !it.label) return;
+      if (it.ask_form) formByLabel[it.label] = it.ask_form;
+      Array.prototype.forEach.call(it.submenu || [], function (c) {
+        if (c && c.label && c.ask_form) formByLabel[it.label + '>' + c.label] = c.ask_form;
+      });
+    });
     Array.prototype.forEach.call(document.querySelectorAll('#menuList > .mi'), function (div) {
       var f = readMenuFields(div);
       var subs = [];
@@ -1327,6 +1338,7 @@
         if (!cf.ask_prompt) delete cf.ask_prompt;
         if (!cf.label || (!cf.reply && !cf.handoff && !cf.ask)) return;
         cf.key = slugMenuKey(cf.label, used);
+        if (formByLabel[f.label + '>' + cf.label]) cf.ask_form = formByLabel[f.label + '>' + cf.label];
         subs.push(cf);
       });
       if (!f.label || (!f.reply && !f.handoff && !subs.length)) return;
@@ -1334,6 +1346,7 @@
       if (f.link) item.link = f.link;
       if (f.ask) item.ask = f.ask;
       if (f.ask_prompt) item.ask_prompt = f.ask_prompt;
+      if (formByLabel[f.label]) item.ask_form = formByLabel[f.label];
       if (subs.length) {
         item.submenu = subs;
         var sp = div.querySelector('.m_subprompt');

@@ -129,6 +129,45 @@ routerAdd("POST", "/api/chat/message", (e) => {
   return e.json(200, { messages: h.messagesOf(conv.id) });
 });
 
+// ── POST /api/chat/form ─────────────────────────────────────────────────────
+// The multi-field collect card: { token, values: { fieldKey: value, ... } }.
+// Answers land in chat_visitors.answers (keyed by field), the transcript gets
+// a readable summary, and the bot confirms.
+routerAdd("POST", "/api/chat/form", (e) => {
+  var h = require(__hooks + "/utils.js");
+  var body = e.requestInfo().body || {};
+  var visitor = h.visitorByToken(body.token);
+  if (!visitor) return e.json(401, { error: "unknown_visitor" });
+  var conv = h.latestConversation(visitor.id);
+  if (!conv) return e.json(404, { error: "unknown_conversation" });
+  var site = null;
+  try { site = $app.findRecordById("chat_sites", visitor.getString("site")); } catch (err) {}
+
+  var values = body.values || {};
+  var existing = h.readJSONField(visitor, "answers", {}) || {};
+  var parts = [];
+  var n = 0;
+  for (var k in values) {
+    if (n >= 12) break;
+    var key = String(k || "").replace(/[^a-zA-Z0-9_\-]/g, "_").substring(0, 40);
+    var val = String(values[k] == null ? "" : values[k]).trim().substring(0, 300);
+    if (!key || !val) continue;
+    existing[key] = val;
+    parts.push(key.replace(/[_\-]+/g, " ") + ": " + val);
+    n++;
+  }
+  if (!n) return e.json(400, { error: "empty_form" });
+
+  visitor.set("answers", JSON.stringify(existing));
+  visitor.set("last_seen", new Date().toISOString());
+  $app.save(visitor);
+
+  // readable summary in the thread (visitor side, so it reads like an answer)
+  h.addMessage(conv, "visitor", parts.join(" \u00b7 ").substring(0, 900));
+  if (site) h.addMessage(conv, "bot", h.askText(site, "form", "done"));
+  return e.json(200, { messages: h.messagesOf(conv.id) });
+});
+
 // ── POST /api/chat/ask/decline ──────────────────────────────────────────────
 // "No, thanks" on the inline collect box: stop asking for the phone / email,
 // record the refusal and answer politely (no loop).
@@ -141,8 +180,14 @@ routerAdd("POST", "/api/chat/ask/decline", (e) => {
   if (!conv) return e.json(404, { error: "unknown_conversation" });
 
   var awaiting = String(conv.getString("awaiting") || "");
-  if (["phone", "email", "name", "text"].indexOf(awaiting) === -1) {
-    return e.json(200, { messages: h.messagesOf(conv.id) });
+  // the decline can also come from a form card (no awaiting state behind it)
+  var kind = awaiting;
+  if (["phone", "email", "name", "text"].indexOf(kind) === -1) {
+    if (String(body.kind || "") === "form") {
+      kind = "form";
+    } else {
+      return e.json(200, { messages: h.messagesOf(conv.id) });
+    }
   }
   var site = null;
   try { site = $app.findRecordById("chat_sites", visitor.getString("site")); } catch (err) {}
@@ -152,7 +197,7 @@ routerAdd("POST", "/api/chat/ask/decline", (e) => {
   conv.set("awaiting", "");
   conv.set("awaiting_tries", 0);
   $app.save(conv);
-  if (site) h.addMessage(conv, "bot", h.askText(site, awaiting, "declined"));
+  if (site) h.addMessage(conv, "bot", h.askText(site, kind, "declined"));
   return e.json(200, { messages: h.messagesOf(conv.id) });
 });
 
