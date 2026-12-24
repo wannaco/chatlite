@@ -322,6 +322,8 @@
       tSite: 'Sitio y widget', tBot: 'Bot', tHours: 'Horario', tNotify: 'Notificaciones', tTeam: 'Equipo', tAdvanced: 'Avanzado',
       copy: 'Copiar', copied: 'Copiado ✓', embedLbl: 'Código para tu web (al final del body)', siteKeyLbl: 'site_key del widget', siteIdLbl: 'ID del sitio',
       aWebhookHelp: 'El formato se detecta por la URL: ntfy (push al teléfono), Google Chat, Slack, Discord, o JSON crudo para n8n/Zapier.',
+      nEvents: 'Avisarme cuando', evHandoff: 'Un visitante pide hablar con una persona', evLead: 'Un visitante deja email o teléfono', evMessage: 'Un visitante escribe con el bot apagado', evReminder: 'Una conversación lleva esperando (recordatorio)',
+      nEventsHint: 'El recordatorio usa los minutos de «Recordatorio de pendientes» en la pestaña Temporizadores.',
       aAdvancedNote: 'El código usa este site_key; pegalo antes de cerrar el body en tu sitio.',
       aNoSignature: 'La firma es por cuenta de agente; iniciá sesión como agente para editarla.',
       tTimers: 'Temporizadores', tIdleMin: 'Seguimiento al visitante (minutos, 0 = no)', tIdleMsg: 'Mensaje de seguimiento',
@@ -358,6 +360,8 @@
       tSite: 'Site & widget', tBot: 'Bot', tHours: 'Hours', tNotify: 'Notifications', tTeam: 'Team', tAdvanced: 'Advanced',
       copy: 'Copy', copied: 'Copied ✓', embedLbl: 'Snippet for your site (end of body)', siteKeyLbl: 'widget site_key', siteIdLbl: 'Site ID',
       aWebhookHelp: 'Format auto-detected from the URL: ntfy (phone push), Google Chat, Slack, Discord, or raw JSON for n8n/Zapier.',
+      nEvents: 'Notify me when', evHandoff: 'A visitor asks for a human', evLead: 'A visitor leaves an email or phone', evMessage: 'A visitor writes while the bot is off', evReminder: 'A conversation is waiting (reminder)',
+      nEventsHint: 'The reminder uses the \'Unanswered pending reminder\' minutes on the Timers tab.',
       aAdvancedNote: 'The snippet uses this site_key; paste it before the end of body on your site.',
       aNoSignature: 'Signature is per agent account; sign in as an agent to edit it.',
       tTimers: 'Timers', tIdleMin: 'Follow-up when the visitor goes quiet (minutes, 0 = off)', tIdleMsg: 'Follow-up message',
@@ -1182,9 +1186,19 @@
       '<div class="hint">' + t2('tTimersHint') + '</div></div>';
 
     // 4 · notifications
+    var evSel = s.notify_events;
+    if (typeof evSel === 'string') { try { evSel = JSON.parse(evSel); } catch (e) { evSel = null; } }
+    if (evSel === null || evSel === undefined) evSel = ['handoff', 'lead', 'message', 'reminder'];
+    var evDefs = [['handoff', 'evHandoff'], ['lead', 'evLead'], ['message', 'evMessage'], ['reminder', 'evReminder']];
     var pNotify = '<div class="sec"><h4>' + t2('aWebhook') + '</h4>' +
       fld(t2('aWebhook'), 'f_webhook', s.notify_webhook) +
-      '<div class="hint">' + t2('aWebhookHelp') + '</div></div>';
+      '<div class="hint">' + t2('aWebhookHelp') + '</div></div>' +
+      '<div class="sec"><h4>' + t2('nEvents') + '</h4>' +
+      evDefs.map(function (d) {
+        return '<label class="chk"><input type="checkbox" id="f_ev_' + d[0] + '"' +
+          (evSel.indexOf(d[0]) !== -1 ? ' checked' : '') + '> ' + t2(d[1]) + '</label>';
+      }).join('') +
+      '<div class="hint">' + t2('nEventsHint') + '</div></div>';
 
     // 5 · team: canned replies + agent signature
     var pTeam = '<div class="sec"><h4>' + t2('aCanned') + '</h4><div id="cannedList"></div>' +
@@ -1296,6 +1310,10 @@
       whatsapp: gv('f_whatsapp'),
       accent: gv('f_accent'),
       notify_webhook: gv('f_webhook'),
+      notify_events: ['handoff', 'lead', 'message', 'reminder'].filter(function (k) {
+        var el = document.getElementById('f_ev_' + k);
+        return el && el.checked;
+      }),
       bot_enabled: document.getElementById('f_bot').checked,
       enabled: document.getElementById('f_enabled').checked,
       hours: hours,

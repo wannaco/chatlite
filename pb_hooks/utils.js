@@ -327,6 +327,13 @@ function webhookRequest(url, payload) {
 function notifyWebhook(site, payload) {
   var url = site.getString("notify_webhook");
   if (!url) return;
+  // per-site switches: notify_events = ["handoff","lead","message","reminder"]
+  // (unset = all on; an empty list = nothing on)
+  var ev = String(payload.event || "").replace(/^chatlite\./, "");
+  var on = readJSONField(site, "notify_events", null);
+  if (on !== null && on !== undefined) {
+    if (!on.length || on.indexOf(ev) === -1) return;
+  }
   try {
     var req = webhookRequest(url, payload);
     $http.send({
