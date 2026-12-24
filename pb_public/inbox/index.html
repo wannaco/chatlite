@@ -1304,6 +1304,19 @@
   var MENU_TYPES = ['text', 'number', 'email', 'tel', 'select'];
   var miCardSeq = 0;
 
+  /** query one of the card's OWN elements (not inside a submenu child card) */
+  function miQ(card, sel) {
+    var els = card.querySelectorAll(sel);
+    for (var i = 0; i < els.length; i++) if (els[i].closest('.mi-card') === card) return els[i];
+    return null;
+  }
+  /** all of the card's own elements matching sel */
+  function miQAll(card, sel) {
+    var out = [], els = card.querySelectorAll(sel);
+    for (var i = 0; i < els.length; i++) if (els[i].closest('.mi-card') === card) out.push(els[i]);
+    return out;
+  }
+
   function miSlug(s, sep) {
     s = String(s || '').toLowerCase();
     try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
@@ -1335,6 +1348,7 @@
   function ffRow(f) {
     var div = document.createElement('div');
     div.className = 'ff-row';
+    try { div.setAttribute('data-orig', JSON.stringify(f || {})); } catch (e) {}
     div.innerHTML =
       '<input class="ff_label" placeholder="' + esc(t2('aFfLabel')) + '" value="' + esc(f.label || '') + '">' +
       '<select class="ff_type">' + MENU_TYPES.map(function (ty) {
@@ -1406,11 +1420,11 @@
     function sync() {
       var b = (card.querySelector('.m_beh:checked') || {}).value || 'reply';
       badge.textContent = miBehLabel(b);
-      title.textContent = card.querySelector('.m_label').value.trim() || t2('aUntitled');
-      card.querySelector('.mi-pane[data-pane="askprompt"]').style.display = (b === 'reply' || b === 'submenu') ? 'none' : '';
-      card.querySelector('.mi-pane[data-pane="form"]').style.display = (b === 'form') ? '' : 'none';
-      card.querySelector('.mi-pane[data-pane="sub"]').style.display = (b === 'submenu') ? '' : 'none';
-      card.querySelector('.m_hwrap').style.display = (b === 'submenu') ? 'none' : '';
+      title.textContent = miQ(card, '.m_label').value.trim() || t2('aUntitled');
+      miQ(card, '.mi-pane[data-pane=\"askprompt\"]').style.display = (b === 'reply' || b === 'submenu') ? 'none' : '';
+      miQ(card, '.mi-pane[data-pane=\"form\"]').style.display = (b === 'form') ? '' : 'none';
+      miQ(card, '.mi-pane[data-pane=\"sub\"]').style.display = (b === 'submenu') ? '' : 'none';
+      miQ(card, '.m_hwrap').style.display = (b === 'submenu') ? 'none' : '';
     }
 
     // collapsible header
@@ -1418,16 +1432,16 @@
       if (ev.target && ev.target.closest && ev.target.closest('.mi-tool')) return;
       card.classList.toggle('mi-open');
     });
-    card.querySelector('.m_label').addEventListener('input', function () { sync(); renderMenuPrev(); });
+    miQ(card, '.m_label').addEventListener('input', function () { sync(); renderMenuPrev(); });
     Array.prototype.forEach.call(card.querySelectorAll('.m_beh'), function (r) {
       r.addEventListener('change', sync);
     });
-    card.querySelector('.ff_add').addEventListener('click', function () {
-      card.querySelector('.ff-list').appendChild(ffRow({}));
+    miQ(card, '.ff_add').addEventListener('click', function () {
+      miQ(card, '.ff-list').appendChild(ffRow({}));
       card.classList.add('mi-open');
     });
-    card.querySelector('.kid_add').addEventListener('click', function () {
-      card.querySelector('.mi-kids').appendChild(miCard({ label: '', reply: '' }, depth + 1));
+    miQ(card, '.kid_add').addEventListener('click', function () {
+      miQ(card, '.mi-kids').appendChild(miCard({ label: '', reply: '' }, depth + 1));
       card.classList.add('mi-open');
     });
     // tools
@@ -1454,10 +1468,10 @@
     });
 
     // initial content
-    (it.ask_form || []).forEach(function (f) { card.querySelector('.ff-list').appendChild(ffRow(f)); });
+    (it.ask_form || []).forEach(function (f) { miQ(card, '.ff-list').appendChild(ffRow(f)); });
     if (beh === 'submenu') {
       (it.submenu || []).forEach(function (c) {
-        card.querySelector('.mi-kids').appendChild(miCard(c, depth + 1));
+        miQ(card, '.mi-kids').appendChild(miCard(c, depth + 1));
       });
     }
     sync();
@@ -1465,25 +1479,28 @@
   }
 
   function miCollectCard(card, used, depth) {
-    var label = card.querySelector('.m_label').value.trim();
+    var label = miQ(card, '.m_label').value.trim();
     var beh = (card.querySelector('.m_beh:checked') || {}).value || 'reply';
-    var reply = card.querySelector('.m_reply').value.trim();
-    var tag = card.querySelector('.m_tag').value.trim();
-    var link = card.querySelector('.m_link').value.trim();
-    var handoff = card.querySelector('.m_handoff').checked && beh !== 'submenu';
-    var ap = (card.querySelector('.m_askprompt') || { value: '' }).value.trim();
+    var reply = miQ(card, '.m_reply').value.trim();
+    var tag = miQ(card, '.mrow > .m_tag').value.trim();
+    var link = miQ(card, '.mrow > .m_link').value.trim();
+    var handoff = miQ(card, '.m_hwrap > .m_handoff').checked && beh !== 'submenu';
+    var ap = (miQ(card, '.m_askprompt') || { value: '' }).value.trim();
     var key = card.getAttribute('data-key') || miKey(label, used || {});
     card.setAttribute('data-key', key);
     var item = { key: key, label: label, reply: reply, tag: tag, handoff: handoff };
     if (link) item.link = link;
     if (beh === 'form') {
       var fields = [];
-      Array.prototype.forEach.call(card.querySelectorAll('.ff-list .ff-row'), function (r) {
+      miQAll(card, '.ff-list .ff-row').forEach(function (r) {
         var fl = r.querySelector('.ff_label').value.trim();
         if (!fl) return;
         var ft = r.querySelector('.ff_type').value || 'text';
         var fk = miSlug(r.querySelector('.ff_key').value.trim() || fl, '_') || 'field';
         var f = { key: fk, label: fl, type: ft };
+        var orig = {};
+        try { orig = JSON.parse(r.getAttribute('data-orig') || '{}'); } catch (e) {}
+        if (orig.placeholder && orig.key === fk) f.placeholder = orig.placeholder;
         if (ft === 'select') {
           f.options = r.querySelector('.ff_opts').value.split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x; });
         }
@@ -1493,11 +1510,13 @@
       if (ap) item.ask_prompt = ap;
     } else if (beh === 'submenu') {
       var kids = [];
-      Array.prototype.forEach.call(card.querySelectorAll('.mi-kids > .mi-card'), function (c) {
-        if (c.querySelector('.m_label').value.trim()) kids.push(miCollectCard(c, used, (depth || 0) + 1));
+      var kidWrap = miQ(card, '.mi-kids');
+      var kidCards = kidWrap ? Array.prototype.slice.call(kidWrap.querySelectorAll(':scope > .mi-card')) : [];
+      kidCards.forEach(function (c) {
+        if (miQ(c, '.m_label').value.trim()) kids.push(miCollectCard(c, used, (depth || 0) + 1));
       });
       if (kids.length) item.submenu = kids;
-      var sp = card.querySelector('.m_subprompt').value.trim();
+      var sp = miQ(card, '.m_subprompt').value.trim();
       if (sp) item.submenu_prompt = sp;
     } else if (beh !== 'reply') {
       item.ask = beh;
@@ -1509,7 +1528,7 @@
   function collectMenu() {
     var used = {}, out = [];
     Array.prototype.forEach.call(document.querySelectorAll('#menuList > .mi-card'), function (card) {
-      if (!card.querySelector('.m_label').value.trim()) return;
+      if (!miQ(card, '.m_label').value.trim()) return;
       out.push(miCollectCard(card, used, 0));
     });
     return out;
@@ -1518,17 +1537,18 @@
   function validateMenu() {
     var bad = null;
     Array.prototype.forEach.call(document.querySelectorAll('#menuList .mi-card'), function (card) {
-      var err = card.querySelector('.mi-err');
+      var err = miQ(card, '.mi-err');
       if (err) err.textContent = '';
-      var label = card.querySelector('.m_label').value.trim();
+      var label = miQ(card, '.m_label').value.trim();
       var beh = (card.querySelector('.m_beh:checked') || {}).value || 'reply';
-      var reply = card.querySelector('.m_reply').value.trim();
-      var handoff = card.querySelector('.m_handoff').checked;
+      var reply = miQ(card, '.m_reply').value.trim();
+      var handoff = miQ(card, '.m_hwrap > .m_handoff').checked;
+      var ffl = miQ(card, '.ff-list'), kidEl = miQ(card, '.mi-kids');
       var msg = '';
       if (!label) msg = t2('aErrLabel');
       else if (beh === 'reply' && !reply && !handoff) msg = t2('aErrReply');
-      else if (beh === 'form' && !card.querySelector('.ff-list .ff-row')) msg = t2('aErrForm');
-      else if (beh === 'submenu' && !card.querySelector('.mi-kids > .mi-card')) msg = t2('aErrSub');
+      else if (beh === 'form' && !(ffl && ffl.querySelector('.ff-row'))) msg = t2('aErrForm');
+      else if (beh === 'submenu' && !(kidEl && kidEl.querySelector(':scope > .mi-card'))) msg = t2('aErrSub');
       if (msg) {
         if (err) err.textContent = msg;
         card.classList.add('mi-open');
