@@ -64,6 +64,7 @@
   .filters { padding:10px 12px; border-bottom:1px solid var(--line); display:flex; gap:6px; }
   .filters button { flex:1; background:transparent; border:1px solid var(--line); color:var(--dim); border-radius:7px; padding:5px 0; font-size:12px; }
   .filters button.on { border-color:var(--accent); color:var(--text); background:rgba(0,153,229,.12); }
+  .filters input { flex:1; background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:7px; padding:6px 8px; font:inherit; font-size:12px; outline:none; }
   #list { flex:1; overflow-y:auto; }
   .conv { padding:11px 14px; border-bottom:1px solid var(--line); cursor:pointer; display:block; }
   .conv:hover { background:var(--panel2); }
@@ -239,6 +240,10 @@
       <button data-f="pending" id="queueBtn" class="queue">Cola</button>
       <button data-f="open" class="on" data-i18n="fOpen">Abiertas</button>
       <button data-f="all" data-i18n="fAll">Todas</button>
+      <button data-f="contacts" data-i18n="fContacts">Contactos</button>
+    </div>
+    <div class="filters" id="contactSearchWrap" style="display:none">
+      <input id="contactSearch" type="search" placeholder="Buscar…" data-i18n-placeholder="cSearch">
     </div>
     <div class="filters" id="filters2">
       <select id="siteFilter"><option value="all">Todos los sitios</option></select>
@@ -368,6 +373,7 @@
       aWa: 'WhatsApp (solo números, con país)', aAccent: 'Color de acento', aWebhook: 'Webhook de notificación (n8n…)',
       aBotOn: 'Bot activo', aSiteOn: 'Sitio activo', aHours: 'Horario de atención', aRules: 'Reglas de palabras clave',
       aAddRule: '+ Agregar regla', aKw: 'palabras clave, separadas por coma', aReply: 'respuesta del bot', aTag: 'etiqueta (pricing…)',
+      fContacts: 'Contactos', cSearch: 'Buscar nombre, teléfono o correo…', cNoContacts: 'Sin contactos', cSeen: 'visto',
       aAsk: 'Al elegirla', aAskNone: 'solo responde', aAskPhone: 'pide el WhatsApp', aAskEmail: 'pide el correo',
       cContact: 'Contacto', cName: 'Nombre', cEmail: 'Correo', cPhone: 'WhatsApp / Teléfono', cTags: 'Etiquetas', cAddTag: 'agregar etiqueta…',
       cNotes: 'Notas', cNotesPh: 'Notas sobre este contacto…', cWa: 'Chatear por WhatsApp', cFirst: 'Primera vez', cLast: 'Última vez', cPage: 'Página',
@@ -411,6 +417,7 @@
       aWa: 'WhatsApp (digits only, with country code)', aAccent: 'Accent colour', aWebhook: 'Notification webhook (n8n…)',
       aBotOn: 'Bot enabled', aSiteOn: 'Site enabled', aHours: 'Business hours', aRules: 'Keyword rules',
       aAddRule: '+ Add rule', aKw: 'keywords, comma separated', aReply: 'bot reply', aTag: 'tag (pricing…)',
+      fContacts: 'Contacts', cSearch: 'Search name, phone or email…', cNoContacts: 'No contacts', cSeen: 'seen',
       aAsk: 'When picked', aAskNone: 'just reply', aAskPhone: 'ask for WhatsApp', aAskEmail: 'ask for email',
       cContact: 'Contact', cName: 'Name', cEmail: 'Email', cPhone: 'WhatsApp / Phone', cTags: 'Tags', cAddTag: 'add tag…',
       cNotes: 'Notes', cNotesPh: 'Notes about this contact…', cWa: 'Chat on WhatsApp', cFirst: 'First seen', cLast: 'Last seen', cPage: 'Page',
@@ -442,6 +449,7 @@
   var API = location.origin;
   var token = null, me = null;
   var conversations = [], visitors = {}, messages = [], sel = null, filter = 'open';
+  var contactsList = [], contactQuery = '';
   var agents = [], agentsById = {}, sitesList = [], canned = [];
   var siteFilter = 'all', assignFilter = 'all';
   var es = null, clientId = null;
@@ -741,7 +749,58 @@
     return 'hsl(' + h + ' 55% 42%)';
   }
 
+  function loadContacts() {
+    var q = '/api/collections/chat_visitors/records?perPage=500&sort=-last_seen';
+    if (siteFilter !== 'all') q += '&filter=' + encodeURIComponent("site='" + siteFilter + "'");
+    return api('GET', q).then(function (d) {
+      contactsList = d.items || [];
+      renderList();
+    }).catch(function () { contactsList = []; renderList(); });
+  }
+
+  function convCount(vid) {
+    var n = 0;
+    for (var i = 0; i < conversations.length; i++) if (conversations[i].visitor === vid) n++;
+    return n;
+  }
+
+  function renderContactsList() {
+    var ql = contactQuery.trim().toLowerCase();
+    var rows = contactsList.filter(function (v) {
+      if (!ql) return true;
+      return [v.name, v.email, v.phone].some(function (x) { return String(x || '').toLowerCase().indexOf(ql) !== -1; });
+    });
+    document.getElementById('list').innerHTML = rows.length ? rows.map(function (v) {
+      var who = v.name || v.phone || v.email || (t2('visitor') + ' ' + v.id.slice(-5));
+      var sub = [v.phone, v.email].filter(Boolean).join(' · ');
+      var n = convCount(v.id);
+      return '<div class="conv" data-vid="' + esc(v.id) + '">' +
+        '<div class="top"><span class="left"><span class="who">' + esc(who) + '</span></span>' +
+        '<span class="when">' + esc(when(v.last_seen)) + '</span></div>' +
+        (sub ? '<div class="last">' + esc(sub) + '</div>' : '') +
+        '<div class="meta"><span class="tag">' + n + ' conv.</span>' +
+        (v.tags && v.tags.length ? (Array.isArray(v.tags) ? v.tags : []).map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join('') : '') +
+        '</div></div>';
+    }).join('') : '<div class="empty" style="padding:24px;text-align:center;color:var(--dim);font-size:12.5px">' + esc(t2('cNoContacts')) + '</div>';
+  }
+
+  function openContact(vid) {
+    var best = null;
+    for (var i = 0; i < conversations.length; i++) {
+      if (conversations[i].visitor !== vid) continue;
+      if (!best || String(conversations[i].last_message_at || '') > String(best.last_message_at || '')) best = conversations[i];
+    }
+    if (best) { selectConv(best.id); return; }
+    api('GET', '/api/collections/chat_conversations/records?perPage=1&sort=-last_message_at&filter=' +
+      encodeURIComponent("visitor='" + vid + "'")).then(function (d) {
+      var c = (d.items || [])[0];
+      if (c) { if (!conversations.some(function (x) { return x.id === c.id; })) conversations.push(c); selectConv(c.id); }
+      else { contactV = visitors[vid] || null; contactConvs = []; renderContact(); }
+    }).catch(function () {});
+  }
+
   function renderList() {
+    if (filter === 'contacts') { renderContactsList(); return; }
     var base = conversations.filter(function (c) {
       if (siteFilter !== 'all' && c.site !== siteFilter) return false;
       if (assignFilter === 'mine' && (!me || c.assignee !== me.id)) return false;
@@ -830,13 +889,19 @@
 
   // ── actions ──────────────────────────────────────────────────────────────
   document.getElementById('list').addEventListener('click', function (ev) {
-    var row = ev.target.closest('.conv'); if (row) selectConv(row.dataset.id);
+    var row = ev.target.closest('.conv'); if (!row) return;
+    if (row.dataset.vid) { openContact(row.dataset.vid); return; }
+    selectConv(row.dataset.id);
   });
   document.getElementById('filters').addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
     filter = b.dataset.f;
     Array.prototype.forEach.call(document.querySelectorAll('#filters button'), function (x) { x.classList.toggle('on', x === b); });
-    renderList();
+    document.getElementById('contactSearchWrap').style.display = (filter === 'contacts') ? '' : 'none';
+    if (filter === 'contacts') loadContacts(); else renderList();
+  });
+  document.getElementById('contactSearch').addEventListener('input', function () {
+    contactQuery = this.value; if (filter === 'contacts') renderList();
   });
 
   document.getElementById('siteFilter').addEventListener('change', function () {
@@ -858,7 +923,7 @@
       }).catch(function (e) { alert('Error: ' + JSON.stringify(e.data || e)); self.value = siteFilter; });
       return;
     }
-    siteFilter = v; renderList();
+    siteFilter = v; if (filter === 'contacts') loadContacts(); else renderList();
   });
   document.getElementById('assignFilter').addEventListener('change', function () { assignFilter = this.value; renderList(); });
   document.getElementById('assignSel').addEventListener('change', function () {

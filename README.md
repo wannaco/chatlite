@@ -141,6 +141,10 @@ The script is loaded with `defer`, so if the button can be clicked before it lan
 The 👤 button in the thread header opens a **contact panel** for the visitor of the current
 conversation (desktop: a right-hand column; phone: a slide-over with a close ×).
 
+Sidebar **Contactos / Contacts** filter lists every visitor (name, phone/email, last seen, how many
+conversations) with a **search box**; clicking one opens their latest conversation with the contact
+panel on the right.
+
 | What | How |
 |---|---|
 | Name / email / phone | edit the fields — saved on blur. A phone is stored as international digits using the site's `dial_code` (e.g. `+503`, ⚙ → *Site & widget*), so `7123 4567` becomes `50371234567` |
