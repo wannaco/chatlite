@@ -44,7 +44,7 @@ routerAdd("POST", "/api/chat/session", (e) => {
     var greeting = site.getString("greeting");
     if (greeting) h.addMessage(conv, "bot", greeting);
     var menu = h.getMenu(site);
-    if (menu) h.sendMenu(conv, menu);
+    if (menu) h.sendMenu(conv, menu, site, []);
   }
 
   visitor.set("last_seen", new Date().toISOString());
@@ -141,7 +141,7 @@ routerAdd("POST", "/api/chat/ask/decline", (e) => {
   if (!conv) return e.json(404, { error: "unknown_conversation" });
 
   var awaiting = String(conv.getString("awaiting") || "");
-  if (awaiting !== "phone" && awaiting !== "email") {
+  if (["phone", "email", "name", "text"].indexOf(awaiting) === -1) {
     return e.json(200, { messages: h.messagesOf(conv.id) });
   }
   var site = null;

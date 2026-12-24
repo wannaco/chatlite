@@ -164,6 +164,10 @@
   .mrow .logout { flex:0 0 auto; }
   .mrow .m_askwrap { display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--dim); flex:1 1 100%; }
   .mrow .m_askwrap select { flex:1 1 auto; min-width:0; max-width:100%; }
+  .mrow .m_askprompt { flex:1 1 100%; min-width:0; }
+  .c-ans { display:flex; flex-direction:column; gap:4px; }
+  .c-ans-row { display:flex; flex-direction:column; font-size:12px; background:var(--panel2); border:1px solid var(--line); border-radius:7px; padding:5px 8px; white-space:pre-wrap; }
+  .c-ans-row b { font-size:10.5px; color:var(--dim); font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
   @media (min-width: 700px) {
     .mrow .m_askwrap { flex:0 1 auto; }
     .mrow .m_askwrap select { flex:0 1 auto; max-width:230px; }
@@ -390,8 +394,9 @@
       aAskPhonePrompt: 'Pregunta — WhatsApp', aAskEmailPrompt: 'Pregunta — correo',
       aAskAgain: 'Si la respuesta no sirve', aAskDone: 'Al guardar la respuesta', aAskDeclined: 'Si dice que no',
       aAsk: 'Al elegirla:', aAskNone: 'solo responde', aAskPhone: 'pide el número de WhatsApp', aAskEmail: 'pide el correo electrónico',
+      aAskName: 'pide el nombre', aAskText: 'pide una respuesta (texto libre)', aAskPrompt: 'Pregunta propia (opcional)',
       cContact: 'Contacto', cName: 'Nombre', cEmail: 'Correo', cPhone: 'WhatsApp / Teléfono', cTags: 'Etiquetas', cAddTag: 'agregar etiqueta…',
-      cNotes: 'Notas', cNotesPh: 'Notas sobre este contacto…', cWa: 'Chatear por WhatsApp', cFirst: 'Primera vez', cLast: 'Última vez', cPage: 'Página',
+      cNotes: 'Notas', cNotesPh: 'Notas sobre este contacto…', cAnswers: 'Respuestas del bot', cWa: 'Chatear por WhatsApp', cFirst: 'Primera vez', cLast: 'Última vez', cPage: 'Página',
       cConversations: 'Conversaciones', cMerge: 'Otro contacto tiene el mismo dato:', cMergeBtn: 'Fusionar', cMergeConfirm: '¿Fusionar este contacto con el otro? Las conversaciones se unen.',
       cWaHi: 'Hola, te escribo desde el chat de',
       aRemove: 'Quitar', aLang: 'Idioma del widget', and: 'a', noSite: 'No hay sitio configurado',
@@ -439,8 +444,9 @@
       aAskPhonePrompt: 'Question — WhatsApp', aAskEmailPrompt: 'Question — email',
       aAskAgain: 'If the answer is not valid', aAskDone: 'When saved', aAskDeclined: 'If they say no',
       aAsk: 'When picked:', aAskNone: 'just reply', aAskPhone: 'ask for their WhatsApp number', aAskEmail: 'ask for their email',
+      aAskName: 'ask for their name', aAskText: 'ask a question (free text)', aAskPrompt: 'Own question (optional)',
       cContact: 'Contact', cName: 'Name', cEmail: 'Email', cPhone: 'WhatsApp / Phone', cTags: 'Tags', cAddTag: 'add tag…',
-      cNotes: 'Notes', cNotesPh: 'Notes about this contact…', cWa: 'Chat on WhatsApp', cFirst: 'First seen', cLast: 'Last seen', cPage: 'Page',
+      cNotes: 'Notes', cNotesPh: 'Notes about this contact…', cAnswers: 'Bot answers', cWa: 'Chat on WhatsApp', cFirst: 'First seen', cLast: 'Last seen', cPage: 'Page',
       cConversations: 'Conversations', cMerge: 'Another contact has the same detail:', cMergeBtn: 'Merge', cMergeConfirm: 'Merge this contact into the other one? Conversations are combined.',
       cWaHi: 'Hi, I am following up from the chat on',
       aRemove: 'Remove', aLang: 'Widget language', and: 'to', noSite: 'No site configured',
@@ -690,6 +696,15 @@
     h += '<div class="c-sec"><h4>' + esc(t2('cTags')) + '</h4><div class="c-tags">';
     for (var i = 0; i < tags.length; i++) h += '<span class="tag">' + esc(tags[i]) + '<button type="button" class="c-tagx" data-t="' + esc(tags[i]) + '">\u00d7</button></span>';
     h += '</div><input id="c_tag_new" placeholder="' + esc(t2('cAddTag')) + '"></div>';
+    var ansMap = v.answers;
+    if (typeof ansMap === 'string') { try { ansMap = JSON.parse(ansMap); } catch (e) { ansMap = null; } }
+    if (ansMap && typeof ansMap === 'object' && Object.keys(ansMap).length) {
+      h += '<div class="c-sec"><h4>' + esc(t2('cAnswers')) + '</h4><div class="c-ans">';
+      Object.keys(ansMap).forEach(function (k) {
+        h += '<div class="c-ans-row"><b>' + esc(String(k).replace(/[-_]+/g, ' ')) + '</b>' + esc(String(ansMap[k])) + '</div>';
+      });
+      h += '</div></div>';
+    }
     h += '<div class="c-sec"><h4>' + esc(t2('cNotes')) + '</h4><textarea id="c_notes" rows="3" placeholder="' + esc(t2('cNotesPh')) + '">' + esc(v.notes || '') + '</textarea></div>';
     h += '<div class="c-sec"><h4>' + esc(t2('cConversations')) + ' (' + contactConvs.length + ')</h4>';
     for (var j = 0; j < contactConvs.length; j++) {
@@ -1255,8 +1270,11 @@
         '<option value="">' + t2('aAskNone') + '</option>' +
         '<option value="phone"' + (it.ask === 'phone' ? ' selected' : '') + '>' + t2('aAskPhone') + '</option>' +
         '<option value="email"' + (it.ask === 'email' ? ' selected' : '') + '>' + t2('aAskEmail') + '</option>' +
+        '<option value="name"' + (it.ask === 'name' ? ' selected' : '') + '>' + t2('aAskName') + '</option>' +
+        '<option value="text"' + (it.ask === 'text' ? ' selected' : '') + '>' + t2('aAskText') + '</option>' +
       '</select>' +
       '</label></div>' +
+      '<div class="mrow"><input class="m_askprompt" placeholder="' + t2('aAskPrompt') + '" value="' + esc(it.ask_prompt || '') + '"></div>' +
       '<div class="msub" style="display:none">' +
         '<input class="m_subprompt" placeholder="' + t2('aSubPrompt') + '" value="' + esc(it.submenu_prompt || '') + '">' +
         '<div class="msub-list"></div>' +
@@ -1295,6 +1313,7 @@
       tag: el.querySelector('.m_tag').value.trim(),
       handoff: el.querySelector('.m_handoff').checked,
       ask: ((el.querySelector('.m_ask') || { value: '' }).value || ''),
+      ask_prompt: ((el.querySelector('.m_askprompt') || { value: '' }).value || '').trim(),
     };
   }
   function collectMenu() {
@@ -1305,7 +1324,8 @@
       Array.prototype.forEach.call(div.querySelectorAll('.msub-list > .mchild'), function (cd) {
         var cf = readMenuFields(cd);
         if (!cf.link) delete cf.link;
-        if (!cf.label || (!cf.reply && !cf.handoff)) return;
+        if (!cf.ask_prompt) delete cf.ask_prompt;
+        if (!cf.label || (!cf.reply && !cf.handoff && !cf.ask)) return;
         cf.key = slugMenuKey(cf.label, used);
         subs.push(cf);
       });
@@ -1313,6 +1333,7 @@
       var item = { key: slugMenuKey(f.label, used), label: f.label, reply: f.reply, tag: f.tag, handoff: f.handoff };
       if (f.link) item.link = f.link;
       if (f.ask) item.ask = f.ask;
+      if (f.ask_prompt) item.ask_prompt = f.ask_prompt;
       if (subs.length) {
         item.submenu = subs;
         var sp = div.querySelector('.m_subprompt');

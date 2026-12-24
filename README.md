@@ -159,10 +159,20 @@ panel on the right.
 Identity is the browser token (the same visitor row on the same browser); the phone/email is
 whatever the visitor gave — so merging is offered as a button, never silently.
 
-### Asking for the visitor's WhatsApp or email (bot)
+### Asking the visitor something (bot)
 
-Any menu option can ask for a contact detail instead of just replying: **⚙ → Bot → the option →
-*Al elegirla / When picked*** → *just reply* · *ask for their WhatsApp number* · *ask for their email*.
+Any menu option can ask for a detail instead of just replying: **⚙ → Bot → the option →
+*Al elegirla / When picked*** →
+
+| Value | The box asks for | Saved on the contact |
+|---|---|---|
+| *(just reply)* | — | — |
+| *ask for their WhatsApp number* (`phone`) | `tel` | `chat_visitors.phone`, normalised with the site's `dial_code`, tag `lead` |
+| *ask for their email* (`email`) | `email` | `chat_visitors.email` (lower-cased), tag `lead` |
+| *ask for their name* (`name`) | `text` | `chat_visitors.name` (shows on the contact card and in the list), tag `lead` |
+| *ask a question (free text)* (`text`) | `text` | `chat_visitors.answers[<option key>]` — shown as **Bot answers** in the contact panel |
+
+Each option also has its own **Pregunta propia / Own question (optional)** field (`ask_prompt`) — e.g. *"¿Qué marca, modelo y año?"* — which wins over the generic question for that button.
 
 What the visitor sees:
 
@@ -186,7 +196,7 @@ What the visitor sees:
    uses, and what **Merge** matches on.
 
 **The wording is per site** — ⚙ → Bot → *Textos al pedir WhatsApp o correo* (stored in
-`chat_sites.ask_texts`). An empty field = the built-in default for the site's language:
+`chat_sites.ask_texts`; keys `phone_*`, `email_*`, `name_*`, `text_*` for prompt / again / done / declined). An empty field = the built-in default for the site's language:
 
 | Field | Key | Sent when |
 |---|---|---|
@@ -422,6 +432,18 @@ Per site in **⚙ → Temporizadores** (`chat_sites.timers`); all three are in *
 
 A new visitor message (or a new agent reply) resets the follow-up for that conversation; the reminder resets on a visitor message (`followup_sent` / `reminder_sent`). The *Mensaje de seguimiento* field shows a **live preview** of the bubble the visitor will see.
 
+### Submenus and navigation (Back / Main menu)
+
+A submenu message carries the submenu's options **plus ghost navigation buttons** (rendered under
+the option buttons, not numbered):
+
+- **🏠 Menú principal / Main menu** at any depth, and
+- **← Volver / Back** from the third level on (deeper submenus — a submenu inside a submenu).
+
+Where the visitor is gets stored in `chat_conversations.menu_path` (e.g. `["otras","garantia"]`).
+Typing `volver` / `back` goes one level up, and `menu` / `hola` / `home` (plus the site's
+`home_keywords`) returns to the root menu — that keyword path works at any depth.
+
 ### Pending queue (`status = pending`)
 
 A conversation lands in the sidebar **Cola (N)** filter when the visitor asks for a person (menu option with
@@ -433,8 +455,8 @@ queue is exactly the conversations waiting for a human.
 | Collection | Purpose |
 |---|---|
 | `chat_sites` | one row per website: `site_key`, `name`, `lang`, `greeting`, `menu`, `ask_texts`, `hours`, `rules`, `timers`, `utc_offset`, `dial_code`, `whatsapp`, `accent`, `notify_webhook`, `notify_events`, `bot_enabled`, `enabled` |
-| `chat_visitors` | one per browser (a *contact*): `site`, `token`, `name`, `email`, `phone`, `page`, `last_seen`, `tags`, `notes`, `campaigns_seen` |
-| `chat_conversations` | `site`, `visitor`, `status`, `bot`, `assignee`, `agent`, `tags`, `awaiting`, `awaiting_tries`, `unread_agent`, `last_message_at`, `followup_sent`, `reminder_sent`, `campaign` |
+| `chat_visitors` | one per browser (a *contact*): `site`, `token`, `name`, `email`, `phone`, `page`, `last_seen`, `tags`, `notes`, `answers`, `campaigns_seen` |
+| `chat_conversations` | `site`, `visitor`, `status`, `bot`, `assignee`, `agent`, `tags`, `awaiting`, `awaiting_tries`, `awaiting_key`, `menu_path`, `unread_agent`, `last_message_at`, `followup_sent`, `reminder_sent`, `campaign` |
 | `chat_messages` | `conversation`, `role` (`visitor`/`bot`/`agent`/`note`), `body`, `options`, `cards`, `collect` (`{kind:"phone"|"email"}` → the widget renders the inline box under that bubble) |
 | `chat_canned` | canned replies: `site`, `shortcut`, `title`, `body` |
 | `users` | agents (email, password, `name`, `role`, `signature`) |

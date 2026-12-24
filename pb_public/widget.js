@@ -35,7 +35,8 @@
       waMsg: 'Hola, vengo del chat de la web. Quiero hacer una consulta.',
       unavailable: 'El chat no está disponible ahora.',
       connect: 'No se pudo conectar.',
-      collectSend: 'Enviar', collectNo: 'No, gracias', collectPhonePh: '+503 7123 4567', collectEmailPh: 'nombre@correo.com'
+      collectSend: 'Enviar', collectNo: 'No, gracias', collectPhonePh: '+503 7123 4567', collectEmailPh: 'nombre@correo.com',
+      collectNamePh: 'Tu nombre', collectTextPh: 'Tu respuesta'
     },
     en: {
       chat: 'Chat', close: 'Close', open: 'Open chat',
@@ -46,7 +47,8 @@
       waMsg: 'Hi, I am coming from the website chat. I would like to ask a question.',
       unavailable: 'Chat is not available right now.',
       connect: 'Could not connect.',
-      collectSend: 'Send', collectNo: 'No, thanks', collectPhonePh: '+503 7123 4567', collectEmailPh: 'name@email.com'
+      collectSend: 'Send', collectNo: 'No, thanks', collectPhonePh: '+503 7123 4567', collectEmailPh: 'name@email.com',
+      collectNamePh: 'Your name', collectTextPh: 'Your answer'
     }
   };
   // data-lang on the script tag wins; otherwise the site's `lang` field (default es)
@@ -96,6 +98,8 @@
     '.cl-note{font-size:11px;color:#8b98a5;text-align:center}',
     '.cl-opts{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:2px 0 6px}',
     '.cl-collect{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px;width:82%;max-width:300px}',
+    '.cl-nav{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 8px}',
+    '.cl-navbtn{background:none;border:0;padding:2px 0;font:inherit;font-size:12.5px;color:var(--cl-accent,#0099e5);text-decoration:underline;cursor:pointer}',
     '.cl-collect-in{flex:1 1 100%;min-width:0;border:1px solid #cfd6dd;border-radius:9px;padding:8px 10px;font:inherit;font-size:13px;background:#fff;color:#101318}',
     '.cl-collect-in:focus{outline:none;border-color:var(--cl-accent,#0099e5)}',
     '.cl-collect button{border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}',
@@ -219,8 +223,11 @@
         html += '</div>';
       }
       if (i === state.messages.length - 1 && m.collect && m.collect.kind) {
-        var ck = m.collect.kind === 'email' ? 'email' : 'tel';
-        var cph = ck === 'email' ? t('collectEmailPh') : t('collectPhonePh');
+        var kd = m.collect.kind;
+        var ck = kd === 'email' ? 'email' : (kd === 'phone' ? 'tel' : 'text');
+        var cph = kd === 'email' ? t('collectEmailPh')
+          : (kd === 'phone' ? t('collectPhonePh')
+          : (kd === 'name' ? t('collectNamePh') : t('collectTextPh')));
         html += '<div class="cl-collect" data-kind="' + escapeHtml(m.collect.kind) + '">' +
           '<input class="cl-collect-in" type="' + ck + '" inputmode="' + ck + '" autocomplete="off" placeholder="' + escapeHtml(cph) + '" maxlength="80">' +
           '<button type="button" class="cl-collect-send">' + escapeHtml(t('collectSend')) + '</button>' +
@@ -228,12 +235,24 @@
           '</div>';
       }
       if (i === lastOpt && i === state.messages.length - 1 && m.options && m.options.length) {
-        html += '<div class="cl-opts">';
-        for (var j = 0; j < m.options.length; j++) {
-          var o = m.options[j];
-          html += '<button type="button" class="cl-opt" data-send="' + escapeHtml(o.label) + '">' + escapeHtml(o.label) + '</button>';
+        var mainOpts = [], navOpts = [];
+        for (var oj = 0; oj < m.options.length; oj++) {
+          (m.options[oj].nav ? navOpts : mainOpts).push(m.options[oj]);
         }
-        html += '</div>';
+        if (mainOpts.length) {
+          html += '<div class="cl-opts">';
+          for (var j = 0; j < mainOpts.length; j++) {
+            html += '<button type="button" class="cl-opt" data-send="' + escapeHtml(mainOpts[j].label) + '">' + escapeHtml(mainOpts[j].label) + '</button>';
+          }
+          html += '</div>';
+        }
+        if (navOpts.length) {
+          html += '<div class="cl-nav">';
+          for (var jn = 0; jn < navOpts.length; jn++) {
+            html += '<button type="button" class="cl-navbtn" data-send="' + escapeHtml(navOpts[jn].label) + '">' + escapeHtml(navOpts[jn].label) + '</button>';
+          }
+          html += '</div>';
+        }
       }
     }
     body.innerHTML = html;
@@ -360,6 +379,9 @@
     // menu option buttons
     var el = tgt.closest('.cl-opt');
     if (el) { sendText(el.getAttribute('data-send')); return; }
+    // menu navigation (Home / Back)
+    var nb = tgt.closest('.cl-navbtn');
+    if (nb) { sendText(nb.getAttribute('data-send')); return; }
     // collect box: Send
     var sendEl = tgt.closest('.cl-collect-send');
     if (sendEl) {

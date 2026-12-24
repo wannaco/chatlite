@@ -226,15 +226,33 @@ function isDecline(text) {
 }
 
 /** Bot lines for the "ask for phone / email" step (site language). */
-function askText(site, kind, which) {
+function askText(site, kind, which, item) {
   var es = String(site.getString("lang") || "") === "es";
+  // a per-option question (menu item .ask_prompt) wins for the prompt
+  if (which === "prompt" && item && item.ask_prompt && String(item.ask_prompt).trim()) {
+    return String(item.ask_prompt).trim();
+  }
   // per-site overrides: chat_sites.ask_texts = { phone_prompt, phone_again, phone_done,
-  //                                                email_prompt, email_again, email_done }
+  //   phone_declined, email_*, name_*, text_* }
   var custom = readJSONField(site, "ask_texts", null);
   if (custom && typeof custom === "object") {
     var key = kind + "_" + (which === "again" ? "again" : (which === "done" ? "done" : (which === "declined" ? "declined" : "prompt")));
     var v = custom[key];
     if (v && String(v).trim()) return String(v);
+  }
+  if (kind === "name") {
+    if (which === "again") return es
+      ? "Mmm, no me quedó el nombre. ¿Me lo escribís de nuevo?"
+      : "Hmm, I didn't catch the name. Could you type it again?";
+    if (which === "done") return es ? "¡Gracias! Ya tengo tu nombre." : "Thanks! I have your name.";
+    if (which === "declined") return es ? "Sin problema." : "No problem.";
+    return es ? "¿Cómo te llamás?" : "What's your name?";
+  }
+  if (kind === "text") {
+    if (which === "again") return es ? "¿Me lo escribís de nuevo?" : "Could you type that again?";
+    if (which === "done") return es ? "¡Gracias!" : "Thanks!";
+    if (which === "declined") return es ? "Sin problema — seguimos." : "No problem — let's keep going.";
+    return es ? "Contame:" : "Tell me:";
   }
   if (kind === "phone") {
     if (which === "declined") return es
@@ -437,22 +455,59 @@ function nodeItems(node) {
   return node.items || node.submenu || [];
 }
 
-function menuOptions(items) {
+/** Labels of the navigation buttons under a submenu (site language). */
+function navLabels(site) {
+  var es = String((site && site.getString("lang")) || "es") === "es";
+  return {
+    home: es ? "🏠 Menú principal" : "🏠 Main menu",
+    back: es ? "← Volver" : "← Back"
+  };
+}
+
+function menuOptions(items, nav) {
   var out = [];
   for (var i = 0; i < items.length; i++) {
     var it = items[i] || {};
     var label = String(it.label || it.key || ("Opción " + (i + 1)));
     out.push({ key: String(it.key || (i + 1)), label: (i + 1) + ". " + label });
   }
+  // navigation buttons (the widget renders them as a ghost row, not numbered)
+  if (nav && nav.home) out.push({ key: "__home", label: nav.home, nav: true });
+  if (nav && nav.back) out.push({ key: "__back", label: nav.back, nav: true });
   return out;
 }
 
-function sendMenu(conv, node) {
+/**
+ * Send a menu (root or submenu). `path` = option keys from the root to this
+ * node; it is stored on the conversation so "Back" / "Main menu" work.
+ */
+function sendMenu(conv, node, site, path) {
   var items = nodeItems(node);
   if (!items.length) return false;
   var prompt = node.prompt || "Elegí una opción:";
-  addMessage(conv, "bot", prompt, menuOptions(items));
+  path = path || [];
+  var nav = null;
+  if (path.length >= 1) {
+    var L = navLabels(site);
+    nav = { home: L.home, back: path.length >= 2 ? L.back : null };
+  }
+  addMessage(conv, "bot", prompt, menuOptions(items, nav));
+  try {
+    conv.set("menu_path", JSON.stringify(path));
+    $app.save(conv);
+  } catch (err) {}
   return true;
+}
+
+/** The menu node at `path` (array of option keys), or null. */
+function nodeAtPath(menu, path) {
+  var node = menu;
+  for (var i = 0; i < (path || []).length; i++) {
+    var it = findMenuItem(node, path[i]);
+    if (!it) return null;
+    node = { prompt: it.submenu_prompt || it.reply || it.label || "Elegí una opción:", items: it.submenu || [] };
+  }
+  return node;
 }
 
 function findMenuItem(node, key) {
@@ -510,7 +565,8 @@ function runAutomations(site, visitor, conv, text) {
 
   // 0a. the bot asked for a phone / email — read the answer first
   var awaiting = String(conv.getString("awaiting") || "");
-  if (awaiting === "phone" || awaiting === "email") {
+  var ASK_KINDS = { phone: 1, email: 1, name: 1, text: 1 };
+  if (ASK_KINDS[awaiting]) {
     var answer = String(text || "").trim();
 
     // the visitor would rather not give it -> stop asking (no endless loop)
@@ -534,6 +590,37 @@ function runAutomations(site, visitor, conv, text) {
         addMessage(conv, "bot", askText(site, "phone", "done"));
         return;
       }
+    } else if (awaiting === "name") {
+      if (answer.length >= 2 && !/^[\d\s+()\-]+$/.test(answer)) {
+        visitor.set("name", answer.substring(0, 120));
+        visitor.set("last_seen", new Date().toISOString());
+        $app.save(visitor);
+        conv.set("awaiting", "");
+        conv.set("awaiting_tries", 0);
+        $app.save(conv);
+        addTag(conv, "lead");
+        addMessage(conv, "bot", askText(site, "name", "done"));
+        return;
+      }
+    } else if (awaiting === "text") {
+      // free-text answer -> stored on the contact under the option's key.
+      // Escape words (menu / hola / a nav button) still leave the question.
+      var lowTxt = answer.toLowerCase();
+      var escTxt = ["menu", "menú", "inicio", "hola", "hi", "hello", "buenas", "volver", "back"];
+      var L2 = navLabels(site);
+      if (escTxt.indexOf(lowTxt) === -1 && lowTxt !== L2.home.toLowerCase() && lowTxt !== L2.back.toLowerCase()) {
+        var ansKey = String(conv.getString("awaiting_key") || "answer").substring(0, 60) || "answer";
+        var allAns = readJSONField(visitor, "answers", {}) || {};
+        allAns[ansKey] = answer.substring(0, 500);
+        visitor.set("answers", JSON.stringify(allAns));
+        visitor.set("last_seen", new Date().toISOString());
+        $app.save(visitor);
+        conv.set("awaiting", "");
+        conv.set("awaiting_tries", 0);
+        $app.save(conv);
+        addMessage(conv, "bot", askText(site, "text", "done"));
+        return;
+      }
     } else {
       var em = answer.match(/[\w.+-]+@[\w-]+\.[\w.]+/);
       if (em) {
@@ -550,7 +637,7 @@ function runAutomations(site, visitor, conv, text) {
     // not a valid answer: let "menu" / "hola" / a numbered option escape,
     // otherwise ask again — with the inline box — at most twice, then give up
     var lowAns = answer.toLowerCase();
-    var escape = ["menu", "men\u00fa", "inicio", "hola", "hi", "hello", "buenas"];
+    var escape = ["menu", "men\u00fa", "inicio", "hola", "hi", "hello", "buenas", "volver", "back"];
     if (escape.indexOf(lowAns) !== -1 || /^\d{1,2}(\.|\s|$)/.test(answer)) {
       conv.set("awaiting", "");
       conv.set("awaiting_tries", 0);
@@ -575,14 +662,25 @@ function runAutomations(site, visitor, conv, text) {
   var menu = getMenu(site);
   if (menu) {
     var ltrim = String(text || "").toLowerCase().trim();
-    var homeK = ["menu", "menú", "inicio", "hola", "hey", "hello", "hi", "buenas", "buen día", "buen dia", "buenas tardes", "buenas noches"];
+    var homeK = ["menu", "menú", "inicio", "hola", "hey", "hello", "hi", "buenas", "buen día", "buen dia", "buenas tardes", "buenas noches", "home", "main menu", "menú principal", "menu principal"];
     if (menu.home_keywords && menu.home_keywords.length) homeK = homeK.concat(menu.home_keywords);
+    var NL = navLabels(site);
+    var mpath = readJSONField(conv, "menu_path", []) || [];
+    // the "Main menu" button sends its label text
+    if (ltrim === NL.home.toLowerCase()) homeK.push(ltrim);
     for (var hk = 0; hk < homeK.length; hk++) {
       if (ltrim === String(homeK[hk]).toLowerCase()) {
-        sendMenu(conv, menu);
+        sendMenu(conv, menu, site, []);
         addTag(conv, "menu");
         return;
       }
+    }
+    // "Back" button / "volver" -> one level up
+    if ((ltrim === NL.back.toLowerCase() || ltrim === "volver" || ltrim === "back" || ltrim === "atrás" || ltrim === "atras") && mpath.length) {
+      var upPath = mpath.slice(0, mpath.length - 1);
+      var upNode = nodeAtPath(menu, upPath) || menu;
+      sendMenu(conv, upNode, site, upPath);
+      return;
     }
     var opts = lastMenuOptions(conv.id);
     if (opts) {
@@ -594,14 +692,15 @@ function runAutomations(site, visitor, conv, text) {
       var hit = matchMenuItem(text, curItems);
       if (hit) {
         if (hit.tag) addTag(conv, hit.tag);
-        if (hit.ask === "phone" || hit.ask === "email") {
+        if (hit.ask && ASK_KINDS[hit.ask]) {
           conv.set("awaiting", hit.ask);
+          conv.set("awaiting_key", String(hit.key || "").substring(0, 60));
           conv.set("awaiting_tries", 0);
           $app.save(conv);
           // the option's reply (what this is about) first, then the question —
           // the question carries a collect box (input + Send + "No, thanks")
           if (hit.reply) addMessage(conv, "bot", hit.reply);
-          addMessage(conv, "bot", askText(site, hit.ask), null, null, { kind: hit.ask });
+          addMessage(conv, "bot", askText(site, hit.ask, "prompt", hit), null, null, { kind: hit.ask });
           return;
         }
         if (hit.handoff) {
@@ -638,7 +737,7 @@ function runAutomations(site, visitor, conv, text) {
         }
         if (hit.submenu && hit.submenu.length) {
           addMessage(conv, "bot", hit.reply || hit.label || "Elegí una opción:", null, hit.link || null);
-          sendMenu(conv, { prompt: hit.submenu_prompt || "Elegí una opción:", items: hit.submenu });
+          sendMenu(conv, { prompt: hit.submenu_prompt || "Elegí una opción:", items: hit.submenu }, site, mpath.concat([String(hit.key)]));
           return;
         }
         if (hit.reply) {
@@ -875,6 +974,8 @@ module.exports = {
   siteNow: siteNow,
   getMenu: getMenu,
   sendMenu: sendMenu,
+  navLabels: navLabels,
+  nodeAtPath: nodeAtPath,
   nodeItems: nodeItems,
   menuOptions: menuOptions,
 };
