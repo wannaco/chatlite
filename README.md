@@ -138,6 +138,30 @@ The script is loaded with `defer`, so if the button can be clicked before it lan
 | Desktop notifications | **🔕 / 🔔** button — browser notifications, only while the inbox tab is open (see *Notifications*) |
 | Everything about the bot | **⚙ Automatizaciones** — tabs *Sitio y widget · Bot · Horario · Temporizadores · Notificaciones · Equipo · Avanzado* (site selector in its header) |
 
+### Editing the menu (⚙ → Bot)
+
+The menu editor is a list of **cards**, one per button, collapsed to a title + a badge of what it
+does (`Reply` · `Ask` · `Form` · `Hand-off` · `Submenu`). Open a card to edit it:
+
+- **When picked** — a row of choices, and only the fields that apply appear: *just reply* ·
+  *ask for their WhatsApp number / email / name* · *ask a question (free text)* · *show a form
+  (several fields)* · *open a submenu*. **Then hand off to a person** works with any of them
+  (ask first, hand off after — also the only way to combine a phone ask with the queue).
+- **Form builder** — the form behaviour shows the field rows: label · type (`text`, `number`,
+  `email`, `tel`, `select`) · key (how it is stored in `answers`) · options (for a select, comma
+  separated) · `×`. "+ field" adds a row.
+- **Submenus** — a submenu's sub-buttons are the same cards (any behaviour except a submenu of
+  their own); the prompt above them is `submenu_prompt`.
+- **Templates** — *Pick a template…* + *Add from template* drops a ready-made option (label,
+  reply, question, fields): Google Workspace migration, quote, property, clinic appointment,
+  hotel availability, callback.
+- **Preview** — the strip above the list shows the buttons as the visitor gets them, in order;
+  `↑ ↓` reorder, `⧉` duplicates, `✕` deletes.
+- **Words that reopen the menu** — `home_keywords` (empty = the built-in menu / hola / inicio…).
+- **Save checks** — a button with no text, a *just reply* without a reply, a form with no fields
+  or a submenu with no sub-buttons is flagged on the card and the save stops instead of silently
+  dropping it.
+
 ### Contacts (the right-hand panel)
 
 The 👤 button in the thread header opens a **contact panel** for the visitor of the current

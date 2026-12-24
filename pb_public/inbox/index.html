@@ -172,6 +172,50 @@
     .mrow .m_askwrap { flex:0 1 auto; }
     .mrow .m_askwrap select { flex:0 1 auto; max-width:230px; }
   }
+  /* ── menu editor (cards) ───────────────── */
+  .mi-card { border:1px solid var(--line); border-radius:10px; margin-bottom:8px; background:var(--panel2); overflow:hidden; }
+  .mi-head { display:flex; align-items:center; gap:8px; padding:9px 10px; cursor:pointer; }
+  .mi-head:hover { background:var(--panel); }
+  .mi-title { flex:1 1 auto; min-width:0; font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mi-badge { flex:0 0 auto; font-size:10px; padding:2px 7px; border-radius:999px; border:1px solid var(--accent); color:var(--accent); white-space:nowrap; }
+  .mi-tools { display:flex; gap:4px; flex:0 0 auto; }
+  .mi-tool { background:none; border:1px solid var(--line); color:var(--dim); border-radius:6px; padding:2px 6px; font-size:12px; line-height:1.3; }
+  .mi-tool:hover { color:var(--text); border-color:var(--accent); }
+  .mi-body { display:none; flex-direction:column; gap:8px; padding:10px; border-top:1px solid var(--line); }
+  .mi-card.mi-open > .mi-body { display:flex; }
+  .mi-card .mi-body input, .mi-card .mi-body textarea, .mi-card .mi-body select { background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:8px 10px; font:inherit; outline:none; min-width:0; width:100%; }
+  .mi-card .mi-body textarea { min-height:52px; resize:vertical; }
+  .mbeh-t { font-size:11px; color:var(--dim); }
+  .mbeh { display:flex; flex-wrap:wrap; gap:6px; }
+  .mbeh-o { display:inline-flex; align-items:center; gap:5px; font-size:12px; border:1px solid var(--line); border-radius:999px; padding:4px 10px; cursor:pointer; }
+  .mbeh-o input { width:auto !important; margin:0; }
+  .mbeh-o:has(input:checked) { border-color:var(--accent); color:var(--text); background:rgba(0,153,229,.12); }
+  .mi-card .mi-body input[type="checkbox"], .mi-card .mi-body input[type="radio"] { width:auto; }
+  .mi-pane { display:flex; flex-direction:column; gap:8px; }
+  .ff-list { display:flex; flex-direction:column; gap:6px; }
+  .ff-row { display:grid; grid-template-columns:1fr 92px 1fr 32px; gap:6px; align-items:center; border:1px solid var(--line); border-radius:8px; padding:6px; background:var(--ink); }
+  .ff-row .ff_label { grid-column:1; grid-row:1; }
+  .ff-row .ff_type { grid-column:2; grid-row:1; }
+  .ff-row .ff_key { grid-column:3; grid-row:1; }
+  .ff-row .ff_del { grid-column:4; grid-row:1; justify-self:end; padding:4px 8px !important; }
+  .ff-row .ff_opts { grid-column:1 / 4; grid-row:2; }
+  @media (max-width: 640px) {
+    .ff-row { grid-template-columns:1fr 1fr 32px; gap:5px; }
+    .ff-row .ff_label { grid-column:1 / 3; grid-row:1; }
+    .ff-row .ff_del { grid-column:3; grid-row:1; }
+    .ff-row .ff_type { grid-column:1; grid-row:2; }
+    .ff-row .ff_key { grid-column:2; grid-row:2; }
+    .ff-row .ff_opts { grid-column:1 / 3; grid-row:3; }
+  }
+  .mi-kids { display:flex; flex-direction:column; gap:8px; padding-left:10px; border-left:2px solid var(--accent); margin:2px 0 2px 2px; }
+  .mi-kids .mi-card { background:var(--ink); margin-bottom:0; }
+  .mi-err { color:#e5534b; font-size:12px; min-height:0; }
+  .mi-err:empty { display:none; }
+  .mprev { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0 10px; }
+  .mprev-b { font-size:11.5px; padding:3px 9px; border-radius:999px; border:1px solid rgba(0,153,229,.45); color:var(--text); background:rgba(0,153,229,.10); }
+  .mprev-empty { border-style:dashed; color:var(--dim); background:none; }
+  .madd { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .m_tplsel { background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:6px 8px; font:inherit; font-size:12px; min-width:0; max-width:100%; }
   .msub { margin-top:8px; padding-left:10px; border-left:2px solid var(--accent); display:flex; flex-direction:column; gap:8px; }
   .msub .rule { margin-bottom:0; background:var(--ink); }
   .msub .m_subprompt { margin-bottom:2px; }
@@ -388,7 +432,14 @@
       aBotOn: 'Bot activo', aSiteOn: 'Sitio activo', aHours: 'Horario de atención', aRules: 'Reglas de palabras clave',
       aAddRule: '+ Agregar regla', aKw: 'palabras clave, separadas por coma', aReply: 'respuesta del bot', aTag: 'etiqueta (pricing…)',
       fContacts: 'Contactos', cSearch: 'Buscar nombre, teléfono o correo…', cNoContacts: 'Sin contactos', cSeen: 'visto',
-      aMenuHint: 'Cada botón puede: responder un texto, pasar a una persona, abrir un submenú o pedirle al visitante su número de WhatsApp o su correo (campo «Al elegirla»).',
+      aMenuHint: 'Cada botón puede: responder un texto, pedir un dato (WhatsApp, correo, nombre o una pregunta), mostrar un formulario de varios campos, pasar a una persona o abrir un submenú.',
+      aBeh: '¿Qué hace al elegirlo?', aBehReply: 'Solo responde', aBehForm: 'Formulario (varios campos)', aBehAfter: 'Y después pasar a una persona',
+      aFfAdd: '+ campo', aFfLabel: 'Etiqueta del campo', aFfKey: 'clave (answers)', aFfOpts: 'opciones separadas por coma',
+      aMenuKw: 'Palabras que reabren el menú (separadas por coma)', aPrev: 'Vista previa de los botones', aPrevEmpty: 'Sin botones todavía',
+      aTplPick: 'Elegir plantilla…', aTplAdd: '+ Agregar desde plantilla', aUntitled: '(sin texto)', aDupSuffix: ' (copia)',
+      aUp: 'Subir', aDn: 'Bajar', aDup: 'Duplicar', aSubAdd: '+ sub-botón',
+      aErrFix: 'Revisá este botón:', aErrLabel: 'Falta el texto del botón.', aErrReply: 'Falta la respuesta (o marcá «pasar a una persona»).',
+      aErrForm: 'El formulario no tiene ningún campo.', aErrSub: 'El submenú no tiene ningún sub-botón.',
       aAskTexts: 'Textos al pedir WhatsApp o correo',
       aAskTextsHint: 'Déjalos vacíos para usar los textos por defecto (según el idioma del sitio).',
       aAskPhonePrompt: 'Pregunta — WhatsApp', aAskEmailPrompt: 'Pregunta — correo',
@@ -438,7 +489,14 @@
       aBotOn: 'Bot enabled', aSiteOn: 'Site enabled', aHours: 'Business hours', aRules: 'Keyword rules',
       aAddRule: '+ Add rule', aKw: 'keywords, comma separated', aReply: 'bot reply', aTag: 'tag (pricing…)',
       fContacts: 'Contacts', cSearch: 'Search name, phone or email…', cNoContacts: 'No contacts', cSeen: 'seen',
-      aMenuHint: 'Each button can reply with text, hand off to a person, open a submenu, or ask the visitor for their WhatsApp number or email (the “When picked” field).',
+      aMenuHint: 'Each button can: reply with text, ask for something (WhatsApp, email, name or a question), show a multi-field form, hand off to a person, or open a submenu.',
+      aBeh: 'When picked, it', aBehReply: 'just replies', aBehForm: 'shows a form (several fields)', aBehAfter: 'then hand off to a person',
+      aFfAdd: '+ field', aFfLabel: 'Field label', aFfKey: 'key (answers)', aFfOpts: 'options, comma separated',
+      aMenuKw: 'Words that reopen the menu (comma separated)', aPrev: 'Button preview', aPrevEmpty: 'No buttons yet',
+      aTplPick: 'Pick a template…', aTplAdd: '+ Add from template', aUntitled: '(no text)', aDupSuffix: ' (copy)',
+      aUp: 'Move up', aDn: 'Move down', aDup: 'Duplicate', aSubAdd: '+ sub-button',
+      aErrFix: 'Check this button:', aErrLabel: 'The button text is missing.', aErrReply: 'The reply is missing (or tick “then hand off”).',
+      aErrForm: 'The form has no fields.', aErrSub: 'The submenu has no sub-buttons.',
       aAskTexts: 'Texts when asking for WhatsApp or email',
       aAskTextsHint: 'Leave empty to use the default texts (by the site language).',
       aAskPhonePrompt: 'Question — WhatsApp', aAskEmailPrompt: 'Question — email',
@@ -1240,121 +1298,363 @@
     return '<label class="fld">' + label + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(val == null ? '' : val) + '"></label>';
   }
 
-  function menuChildEl(it) {
-    var div = document.createElement('div');
-    div.className = 'rule mi mchild';
-    div.innerHTML =
-      '<input class="m_label" placeholder="' + t2('aMenuLabel') + '" value="' + esc(it.label || '') + '">' +
-      '<textarea class="m_reply" placeholder="' + t2('aReply') + '">' + esc(it.reply || '') + '</textarea>' +
-      '<input class="m_link" type="url" placeholder="' + t2('aMenuLink') + '" value="' + esc(it.link || '') + '">' +
-      '<div class="mrow"><input class="m_tag" placeholder="' + t2('aTag') + '" value="' + esc(it.tag || '') + '">' +
-      '<label class="chk mrow-chk"><input type="checkbox" class="m_handoff"' + (it.handoff ? ' checked' : '') + '> ' + t2('aMenuHandoff') + '</label>' +
-      '<button type="button" class="logout m_del">' + t2('aRemove') + '</button></div>';
-    div.querySelector('.m_del').addEventListener('click', function () { div.remove(); });
-    return div;
+  // ── menu editor: one card per button, behaviour-driven ────────────────────
+  var MENU_BEH = [['reply', 'aBehReply'], ['phone', 'aAskPhone'], ['email', 'aAskEmail'],
+    ['name', 'aAskName'], ['text', 'aAskText'], ['form', 'aBehForm'], ['submenu', 'aSubmenu']];
+  var MENU_TYPES = ['text', 'number', 'email', 'tel', 'select'];
+  var miCardSeq = 0;
+
+  function miSlug(s, sep) {
+    s = String(s || '').toLowerCase();
+    try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
+    s = s.replace(/[^a-z0-9]+/g, sep || '-').replace(new RegExp('^\\' + (sep || '-') + '+|\\' + (sep || '-') + '+$', 'g'), '');
+    return s.slice(0, 40);
   }
 
-  function menuItemEl(it) {
-    var div = document.createElement('div');
-    div.className = 'rule mi';
-    div.innerHTML =
-      '<input class="m_label" placeholder="' + t2('aMenuLabel') + '" value="' + esc(it.label || '') + '">' +
-      '<textarea class="m_reply" placeholder="' + t2('aReply') + '">' + esc(it.reply || '') + '</textarea>' +
-      '<input class="m_link" type="url" placeholder="' + t2('aMenuLink') + '" value="' + esc(it.link || '') + '">' +
-      '<div class="mrow"><input class="m_tag" placeholder="' + t2('aTag') + '" value="' + esc(it.tag || '') + '">' +
-      '<label class="chk mrow-chk"><input type="checkbox" class="m_handoff"' + (it.handoff ? ' checked' : '') + '> ' + t2('aMenuHandoff') + '</label>' +
-            '<button type="button" class="logout m_subbtn">' + t2('aSubmenu') + '</button>' +
-      '<button type="button" class="logout m_del">' + t2('aRemove') + '</button></div>' +
-'<div class="mrow"><label class="m_askwrap">' + t2('aAsk') +
-'<select class="m_ask">' +
-        '<option value="">' + t2('aAskNone') + '</option>' +
-        '<option value="phone"' + (it.ask === 'phone' ? ' selected' : '') + '>' + t2('aAskPhone') + '</option>' +
-        '<option value="email"' + (it.ask === 'email' ? ' selected' : '') + '>' + t2('aAskEmail') + '</option>' +
-        '<option value="name"' + (it.ask === 'name' ? ' selected' : '') + '>' + t2('aAskName') + '</option>' +
-        '<option value="text"' + (it.ask === 'text' ? ' selected' : '') + '>' + t2('aAskText') + '</option>' +
-      '</select>' +
-      '</label></div>' +
-      '<div class="mrow"><input class="m_askprompt" placeholder="' + t2('aAskPrompt') + '" value="' + esc(it.ask_prompt || '') + '"></div>' +
-      '<div class="msub" style="display:none">' +
-        '<input class="m_subprompt" placeholder="' + t2('aSubPrompt') + '" value="' + esc(it.submenu_prompt || '') + '">' +
-        '<div class="msub-list"></div>' +
-        '<button type="button" class="logout m_addsub">' + t2('aAddSub') + '</button>' +
-      '</div>';
-    var sub = div.querySelector('.msub');
-    var list = div.querySelector('.msub-list');
-    function addSubItem(child) { list.appendChild(menuChildEl(child || {})); sub.style.display = ''; }
-    if (it.submenu && it.submenu.length) {
-      it.submenu.forEach(function (c) { list.appendChild(menuChildEl(c)); });
-      sub.style.display = '';
-    }
-    div.querySelector('.m_subbtn').addEventListener('click', function () {
-      if (sub.style.display === 'none') { sub.style.display = ''; if (!list.children.length) addSubItem({}); }
-      else sub.style.display = 'none';
-    });
-    div.querySelector('.m_addsub').addEventListener('click', function () { addSubItem({}); });
-    div.querySelector('.m_del').addEventListener('click', function () { div.remove(); });
-    return div;
-  }
-
-  function slugMenuKey(label, used) {
-    var base = String(label || '').toLowerCase()
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'op';
-    var k = base, n = 2;
-    while (used[k]) { k = base + '-' + n; n++; }
+  function miKey(label, used) {
+    var base = miSlug(label, '-') || 'opcion';
+    var k = base, i = 2;
+    while (used[k]) { k = base + '-' + i; i++; }
     used[k] = 1;
     return k;
   }
-  function readMenuFields(el) {
-    return {
-      label: el.querySelector('.m_label').value.trim(),
-      reply: el.querySelector('.m_reply').value.trim(),
-      link: (el.querySelector('.m_link') || { value: '' }).value.trim(),
-      tag: el.querySelector('.m_tag').value.trim(),
-      handoff: el.querySelector('.m_handoff').checked,
-      ask: ((el.querySelector('.m_ask') || { value: '' }).value || ''),
-      ask_prompt: ((el.querySelector('.m_askprompt') || { value: '' }).value || '').trim(),
-    };
+
+  function miBehaviourOf(it) {
+    if (it.ask_form && it.ask_form.length) return 'form';
+    if (it.ask && ['phone', 'email', 'name', 'text'].indexOf(it.ask) !== -1) return it.ask;
+    if (it.submenu && it.submenu.length) return 'submenu';
+    return 'reply';
   }
+
+  function miBehLabel(beh) {
+    for (var i = 0; i < MENU_BEH.length; i++) if (MENU_BEH[i][0] === beh) return t2(MENU_BEH[i][1]);
+    return '';
+  }
+
+  // one row of the form builder: label | type | key | options (select) | ×
+  function ffRow(f) {
+    var div = document.createElement('div');
+    div.className = 'ff-row';
+    div.innerHTML =
+      '<input class="ff_label" placeholder="' + esc(t2('aFfLabel')) + '" value="' + esc(f.label || '') + '">' +
+      '<select class="ff_type">' + MENU_TYPES.map(function (ty) {
+        return '<option value="' + ty + '"' + ((f.type || 'text') === ty ? ' selected' : '') + '>' + ty + '</option>';
+      }).join('') + '</select>' +
+      '<input class="ff_key" placeholder="' + esc(t2('aFfKey')) + '" value="' + esc(f.key || '') + '">' +
+      '<input class="ff_opts" placeholder="' + esc(t2('aFfOpts')) + '" value="' + esc((f.options || []).join(', ')) + '">' +
+      '<button type="button" class="logout ff_del" title="' + esc(t2('aRemove')) + '">\u2715</button>';
+    var ty = div.querySelector('.ff_type'), op = div.querySelector('.ff_opts');
+    function sync() { op.style.display = (ty.value === 'select') ? '' : 'none'; }
+    sync();
+    ty.addEventListener('change', sync);
+    div.querySelector('.ff_del').addEventListener('click', function () { div.remove(); });
+    return div;
+  }
+
+  function miCard(it, depth) {
+    depth = depth || 0;
+    var card = document.createElement('div');
+    card.className = 'mi-card';
+    card.setAttribute('data-key', it.key || '');
+    card.setAttribute('data-depth', String(depth));
+    var beh = miBehaviourOf(it);
+    var rname = 'mbeh_' + (++miCardSeq);
+    var behHtml = MENU_BEH.filter(function (b) { return !(b[0] === 'submenu' && depth >= 2); }).map(function (b) {
+      return '<label class="mbeh-o"><input type="radio" class="m_beh" name="' + rname + '" value="' + b[0] + '"' +
+        (beh === b[0] ? ' checked' : '') + '> ' + esc(t2(b[1])) + '</label>';
+    }).join('');
+    var ap = it.ask_prompt || '';
+    card.innerHTML =
+      '<div class="mi-head">' +
+        '<span class="mi-badge"></span><b class="mi-title"></b>' +
+        '<span class="mi-tools">' +
+          '<button type="button" class="mi-tool mi-up" title="' + esc(t2('aUp')) + '">\u2191</button>' +
+          '<button type="button" class="mi-tool mi-dn" title="' + esc(t2('aDn')) + '">\u2193</button>' +
+          '<button type="button" class="mi-tool mi-dup" title="' + esc(t2('aDup')) + '">\u29c9</button>' +
+          '<button type="button" class="mi-tool mi-del" title="' + esc(t2('aRemove')) + '">\u2715</button>' +
+        '</span>' +
+      '</div>' +
+      '<div class="mi-body">' +
+        '<input class="m_label" placeholder="' + esc(t2('aMenuLabel')) + '" value="' + esc(it.label || '') + '">' +
+        '<textarea class="m_reply" placeholder="' + esc(t2('aReply')) + '">' + esc(it.reply || '') + '</textarea>' +
+        '<div class="mbeh-t">' + esc(t2('aBeh')) + '</div>' +
+        '<div class="mbeh">' + behHtml + '</div>' +
+        '<div class="mi-pane" data-pane="askprompt">' +
+          '<input class="m_askprompt" placeholder="' + esc(t2('aAskPrompt')) + '" value="' + esc(ap) + '">' +
+        '</div>' +
+        '<div class="mi-pane" data-pane="form">' +
+          '<div class="ff-list"></div>' +
+          '<button type="button" class="logout ff_add">' + esc(t2('aFfAdd')) + '</button>' +
+        '</div>' +
+        '<div class="mi-pane" data-pane="sub">' +
+          '<input class="m_subprompt" placeholder="' + esc(t2('aSubPrompt')) + '" value="' + esc(it.submenu_prompt || '') + '">' +
+          '<div class="mi-kids"></div>' +
+          '<button type="button" class="logout kid_add">' + esc(t2('aSubAdd')) + '</button>' +
+        '</div>' +
+        '<div class="mrow">' +
+          '<input class="m_tag" placeholder="' + esc(t2('aTag')) + '" value="' + esc(it.tag || '') + '">' +
+          '<input class="m_link" type="url" placeholder="' + esc(t2('aMenuLink')) + '" value="' + esc(it.link || '') + '">' +
+        '</div>' +
+        '<label class="chk m_hwrap"><input type="checkbox" class="m_handoff"' + (it.handoff ? ' checked' : '') + '> ' + esc(t2('aBehAfter')) + '</label>' +
+        '<div class="mi-err"></div>' +
+      '</div>';
+
+    var body = card.querySelector('.mi-body');
+    var badge = card.querySelector('.mi-badge');
+    var title = card.querySelector('.mi-title');
+
+    function sync() {
+      var b = (card.querySelector('.m_beh:checked') || {}).value || 'reply';
+      badge.textContent = miBehLabel(b);
+      title.textContent = card.querySelector('.m_label').value.trim() || t2('aUntitled');
+      card.querySelector('.mi-pane[data-pane="askprompt"]').style.display = (b === 'reply' || b === 'submenu') ? 'none' : '';
+      card.querySelector('.mi-pane[data-pane="form"]').style.display = (b === 'form') ? '' : 'none';
+      card.querySelector('.mi-pane[data-pane="sub"]').style.display = (b === 'submenu') ? '' : 'none';
+      card.querySelector('.m_hwrap').style.display = (b === 'submenu') ? 'none' : '';
+    }
+
+    // collapsible header
+    card.querySelector('.mi-head').addEventListener('click', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('.mi-tool')) return;
+      card.classList.toggle('mi-open');
+    });
+    card.querySelector('.m_label').addEventListener('input', function () { sync(); renderMenuPrev(); });
+    Array.prototype.forEach.call(card.querySelectorAll('.m_beh'), function (r) {
+      r.addEventListener('change', sync);
+    });
+    card.querySelector('.ff_add').addEventListener('click', function () {
+      card.querySelector('.ff-list').appendChild(ffRow({}));
+      card.classList.add('mi-open');
+    });
+    card.querySelector('.kid_add').addEventListener('click', function () {
+      card.querySelector('.mi-kids').appendChild(miCard({ label: '', reply: '' }, depth + 1));
+      card.classList.add('mi-open');
+    });
+    // tools
+    card.querySelector('.mi-up').addEventListener('click', function () {
+      var p = card.parentNode, prev = card.previousElementSibling;
+      if (prev) p.insertBefore(card, prev);
+      renderMenuPrev();
+    });
+    card.querySelector('.mi-dn').addEventListener('click', function () {
+      var p = card.parentNode, next = card.nextElementSibling;
+      if (next) p.insertBefore(next, card);
+      renderMenuPrev();
+    });
+    card.querySelector('.mi-dup').addEventListener('click', function () {
+      var copy = miCollectCard(card, {}, depth);
+      copy.label = (copy.label || '') + t2('aDupSuffix');
+      delete copy.key;                      // a fresh key is generated on save
+      card.parentNode.insertBefore(miCard(copy, depth), card.nextSibling);
+      renderMenuPrev();
+    });
+    card.querySelector('.mi-del').addEventListener('click', function () {
+      card.remove();
+      renderMenuPrev();
+    });
+
+    // initial content
+    (it.ask_form || []).forEach(function (f) { card.querySelector('.ff-list').appendChild(ffRow(f)); });
+    if (beh === 'submenu') {
+      (it.submenu || []).forEach(function (c) {
+        card.querySelector('.mi-kids').appendChild(miCard(c, depth + 1));
+      });
+    }
+    sync();
+    return card;
+  }
+
+  function miCollectCard(card, used, depth) {
+    var label = card.querySelector('.m_label').value.trim();
+    var beh = (card.querySelector('.m_beh:checked') || {}).value || 'reply';
+    var reply = card.querySelector('.m_reply').value.trim();
+    var tag = card.querySelector('.m_tag').value.trim();
+    var link = card.querySelector('.m_link').value.trim();
+    var handoff = card.querySelector('.m_handoff').checked && beh !== 'submenu';
+    var ap = (card.querySelector('.m_askprompt') || { value: '' }).value.trim();
+    var key = card.getAttribute('data-key') || miKey(label, used || {});
+    card.setAttribute('data-key', key);
+    var item = { key: key, label: label, reply: reply, tag: tag, handoff: handoff };
+    if (link) item.link = link;
+    if (beh === 'form') {
+      var fields = [];
+      Array.prototype.forEach.call(card.querySelectorAll('.ff-list .ff-row'), function (r) {
+        var fl = r.querySelector('.ff_label').value.trim();
+        if (!fl) return;
+        var ft = r.querySelector('.ff_type').value || 'text';
+        var fk = miSlug(r.querySelector('.ff_key').value.trim() || fl, '_') || 'field';
+        var f = { key: fk, label: fl, type: ft };
+        if (ft === 'select') {
+          f.options = r.querySelector('.ff_opts').value.split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+        }
+        fields.push(f);
+      });
+      if (fields.length) item.ask_form = fields;
+      if (ap) item.ask_prompt = ap;
+    } else if (beh === 'submenu') {
+      var kids = [];
+      Array.prototype.forEach.call(card.querySelectorAll('.mi-kids > .mi-card'), function (c) {
+        if (c.querySelector('.m_label').value.trim()) kids.push(miCollectCard(c, used, (depth || 0) + 1));
+      });
+      if (kids.length) item.submenu = kids;
+      var sp = card.querySelector('.m_subprompt').value.trim();
+      if (sp) item.submenu_prompt = sp;
+    } else if (beh !== 'reply') {
+      item.ask = beh;
+      if (ap) item.ask_prompt = ap;
+    }
+    return item;
+  }
+
   function collectMenu() {
     var used = {}, out = [];
-    // ask_form (multi-field cards) is edited in the record JSON, not here — keep it
-    var oldMenu = (automSite && automSite.menu) || null;
-    if (typeof oldMenu === 'string') { try { oldMenu = JSON.parse(oldMenu); } catch (e) { oldMenu = null; } }
-    var formByLabel = {};
-    Array.prototype.forEach.call((oldMenu && oldMenu.items) || [], function (it) {
-      if (!it || !it.label) return;
-      if (it.ask_form) formByLabel[it.label] = it.ask_form;
-      Array.prototype.forEach.call(it.submenu || [], function (c) {
-        if (c && c.label && c.ask_form) formByLabel[it.label + '>' + c.label] = c.ask_form;
-      });
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('#menuList > .mi'), function (div) {
-      var f = readMenuFields(div);
-      var subs = [];
-      Array.prototype.forEach.call(div.querySelectorAll('.msub-list > .mchild'), function (cd) {
-        var cf = readMenuFields(cd);
-        if (!cf.link) delete cf.link;
-        if (!cf.ask_prompt) delete cf.ask_prompt;
-        if (!cf.label || (!cf.reply && !cf.handoff && !cf.ask)) return;
-        cf.key = slugMenuKey(cf.label, used);
-        if (formByLabel[f.label + '>' + cf.label]) cf.ask_form = formByLabel[f.label + '>' + cf.label];
-        subs.push(cf);
-      });
-      if (!f.label || (!f.reply && !f.handoff && !subs.length)) return;
-      var item = { key: slugMenuKey(f.label, used), label: f.label, reply: f.reply, tag: f.tag, handoff: f.handoff };
-      if (f.link) item.link = f.link;
-      if (f.ask) item.ask = f.ask;
-      if (f.ask_prompt) item.ask_prompt = f.ask_prompt;
-      if (formByLabel[f.label]) item.ask_form = formByLabel[f.label];
-      if (subs.length) {
-        item.submenu = subs;
-        var sp = div.querySelector('.m_subprompt');
-        if (sp && sp.value.trim()) item.submenu_prompt = sp.value.trim();
-      }
-      out.push(item);
+    Array.prototype.forEach.call(document.querySelectorAll('#menuList > .mi-card'), function (card) {
+      if (!card.querySelector('.m_label').value.trim()) return;
+      out.push(miCollectCard(card, used, 0));
     });
     return out;
+  }
+
+  function validateMenu() {
+    var bad = null;
+    Array.prototype.forEach.call(document.querySelectorAll('#menuList .mi-card'), function (card) {
+      var err = card.querySelector('.mi-err');
+      if (err) err.textContent = '';
+      var label = card.querySelector('.m_label').value.trim();
+      var beh = (card.querySelector('.m_beh:checked') || {}).value || 'reply';
+      var reply = card.querySelector('.m_reply').value.trim();
+      var handoff = card.querySelector('.m_handoff').checked;
+      var msg = '';
+      if (!label) msg = t2('aErrLabel');
+      else if (beh === 'reply' && !reply && !handoff) msg = t2('aErrReply');
+      else if (beh === 'form' && !card.querySelector('.ff-list .ff-row')) msg = t2('aErrForm');
+      else if (beh === 'submenu' && !card.querySelector('.mi-kids > .mi-card')) msg = t2('aErrSub');
+      if (msg) {
+        if (err) err.textContent = msg;
+        card.classList.add('mi-open');
+        if (!bad) bad = { card: card, msg: t2('aErrFix') + ' ' + msg };
+      }
+    });
+    return bad;
+  }
+
+  function renderMenuPrev() {
+    var el = document.getElementById('menuPrev');
+    if (!el) return;
+    var labels = [];
+    Array.prototype.forEach.call(document.querySelectorAll('#menuList > .mi-card .m_label'), function (i) {
+      var v = i.value.trim();
+      if (v) labels.push(v);
+    });
+    el.innerHTML = labels.length
+      ? labels.map(function (v, i) { return '<span class="mprev-b">' + (i + 1) + '. ' + esc(v) + '</span>'; }).join('')
+      : '<span class="mprev-b mprev-empty">' + esc(t2('aPrevEmpty')) + '</span>';
+  }
+
+  // ── industry templates: a ready-made option (label, reply, question, fields) ──
+  var MENU_TPL = [
+    { id: 'migration',
+      en: { label: 'Google Workspace migration', reply: 'We migrate Gmail, Drive, Calendar and Contacts — permissions and sharing intact.',
+            prompt: 'A couple of quick questions so we can size it:', tag: 'migration',
+            fields: [{ key: 'source_platform', label: 'Source platform', type: 'select', options: ['Google Workspace', 'Microsoft 365', 'Dropbox', 'On-prem / IMAP', 'Not sure'] },
+                     { key: 'mailboxes', label: 'How many mailboxes?', type: 'number' },
+                     { key: 'storage', label: 'Roughly how much data?', type: 'select', options: ['Under 50 GB', '50–100 GB', '100 GB – 1 TB', '1–5 TB', '5 TB+', 'Not sure'] }] },
+      es: { label: 'Migración de Google Workspace', reply: 'Migramos Gmail, Drive, Calendario y Contactos — con permisos y compartición intactos.',
+            prompt: 'Dos preguntitas para dimensionarlo:', tag: 'migration',
+            fields: [{ key: 'source_platform', label: 'Plataforma de origen', type: 'select', options: ['Google Workspace', 'Microsoft 365', 'Dropbox', 'On-prem / IMAP', 'No estoy seguro'] },
+                     { key: 'mailboxes', label: '¿Cuántos buzones?', type: 'number' },
+                     { key: 'storage', label: '¿Cuántos datos, más o menos?', type: 'select', options: ['Menos de 50 GB', '50–100 GB', '100 GB – 1 TB', '1–5 TB', '5 TB +', 'No sé'] }] } },
+    { id: 'quote',
+      en: { label: 'Ask for a quote', reply: 'Tell us what you need and we send a price.', prompt: 'So we can quote:', tag: 'quote',
+            fields: [{ key: 'need', label: 'What do you need?', type: 'text' },
+                     { key: 'quantity', label: 'How many / how much?', type: 'number' },
+                     { key: 'when', label: 'When do you need it?', type: 'select', options: ['Today', 'This week', 'This month', 'Just checking prices'] }] },
+      es: { label: 'Pedir cotización', reply: 'Contanos qué necesitás y te pasamos el precio.', prompt: 'Para cotizar:', tag: 'quote',
+            fields: [{ key: 'need', label: '¿Qué necesitás?', type: 'text' },
+                     { key: 'quantity', label: '¿Cuántos / cuánto?', type: 'number' },
+                     { key: 'when', label: '¿Para cuándo lo necesitás?', type: 'select', options: ['Hoy', 'Esta semana', 'Este mes', 'Solo consultando precios'] }] } },
+    { id: 'realestate',
+      en: { label: 'Find a property', reply: 'Let us know what you are looking for.', prompt: 'A few details:', tag: 'property',
+            fields: [{ key: 'operation', label: 'Rent or buy?', type: 'select', options: ['Rent', 'Buy'] },
+                     { key: 'zone', label: 'Which area?', type: 'text' },
+                     { key: 'budget', label: 'Budget', type: 'select', options: ['Under 500', '500–1,000', '1,000–2,000', '2,000+'] },
+                     { key: 'rooms', label: 'Bedrooms', type: 'number' }] },
+      es: { label: 'Buscar una propiedad', reply: 'Contanos qué estás buscando.', prompt: 'Algunos detalles:', tag: 'property',
+            fields: [{ key: 'operation', label: '¿Alquiler o compra?', type: 'select', options: ['Alquiler', 'Compra'] },
+                     { key: 'zone', label: '¿Qué zona?', type: 'text' },
+                     { key: 'budget', label: 'Presupuesto', type: 'select', options: ['Menos de 500', '500–1,000', '1,000–2,000', '2,000+'] },
+                     { key: 'rooms', label: 'Habitaciones', type: 'number' }] } },
+    { id: 'clinic',
+      en: { label: 'Book an appointment', reply: 'We will confirm your appointment.', prompt: 'Tell us what you need:', tag: 'appointment',
+            fields: [{ key: 'treatment', label: 'Treatment', type: 'text' },
+                     { key: 'insurance', label: 'Insurance', type: 'select', options: ['Private', 'Insurance', 'Not sure'] },
+                     { key: 'day', label: 'Preferred day', type: 'select', options: ['Morning', 'Afternoon', 'Any'] }] },
+      es: { label: 'Pedir una cita', reply: 'Te confirmamos la cita.', prompt: 'Contanos qué necesitás:', tag: 'appointment',
+            fields: [{ key: 'treatment', label: 'Tratamiento', type: 'text' },
+                     { key: 'insurance', label: 'Seguro', type: 'select', options: ['Particular', 'Seguro', 'No estoy seguro'] },
+                     { key: 'day', label: 'Día preferido', type: 'select', options: ['Mañana', 'Tarde', 'Cualquiera'] }] } },
+    { id: 'hotel',
+      en: { label: 'Check availability', reply: 'Let us check availability for you.', prompt: 'A few details:', tag: 'booking',
+            fields: [{ key: 'dates', label: 'Dates', type: 'text' },
+                     { key: 'guests', label: 'Guests', type: 'number' },
+                     { key: 'room', label: 'Room type', type: 'select', options: ['Single', 'Double', 'Family', 'Suite'] }] },
+      es: { label: 'Consultar disponibilidad', reply: 'Revisamos la disponibilidad.', prompt: 'Algunos detalles:', tag: 'booking',
+            fields: [{ key: 'dates', label: 'Fechas', type: 'text' },
+                     { key: 'guests', label: 'Huéspedes', type: 'number' },
+                     { key: 'room', label: 'Tipo de habitación', type: 'select', options: ['Individual', 'Doble', 'Familiar', 'Suite'] }] } },
+    { id: 'callback',
+      en: { label: 'Call me back', reply: 'Leave your details and we call you back.', prompt: 'Best way to reach you:', tag: 'callback',
+            fields: [{ key: 'name', label: 'Your name', type: 'text' },
+                     { key: 'phone', label: 'Phone', type: 'tel' },
+                     { key: 'when', label: 'Best time', type: 'select', options: ['Morning', 'Afternoon', 'Evening'] }] },
+      es: { label: 'Llamame', reply: 'Dejá tus datos y te llamamos.', prompt: 'Cómo te contactamos:', tag: 'callback',
+            fields: [{ key: 'name', label: 'Tu nombre', type: 'text' },
+                     { key: 'phone', label: 'Teléfono', type: 'tel' },
+                     { key: 'when', label: 'Mejor horario', type: 'select', options: ['Mañana', 'Tarde', 'Noche'] }] } }
+  ];
+
+  function menuTplLang() {
+    var l = (document.getElementById('f_lang') || {}).value || 'es';
+    return l === 'en' ? 'en' : 'es';
+  }
+
+  function initMenuEditor(menu) {
+    var ml = document.getElementById('menuList');
+    var sel = document.getElementById('menuTplSel');
+    if (!ml) return;
+    ml.innerHTML = '';
+    (menu.items || []).forEach(function (it) { ml.appendChild(miCard(it, 0)); });
+
+    if (sel) {
+      var lang = menuTplLang();
+      sel.innerHTML = '<option value="">' + esc(t2('aTplPick')) + '</option>' + MENU_TPL.map(function (tp) {
+        return '<option value="' + tp.id + '">' + esc(tp[lang].label) + '</option>';
+      }).join('');
+      sel.onchange = null;
+      sel.addEventListener('change', function () { /* picked; user clicks Add */ });
+    }
+    renderMenuPrev();
+  }
+
+  function menuAddFromTemplate() {
+    var sel = document.getElementById('menuTplSel');
+    if (!sel || !sel.value) return;
+    var lang = menuTplLang();
+    var tp = null;
+    MENU_TPL.forEach(function (x) { if (x.id === sel.value) tp = x; });
+    if (!tp) return;
+    var d = tp[lang];
+    var used = {};
+    Array.prototype.forEach.call(document.querySelectorAll('#menuList > .mi-card'), function (c) {
+      used[c.getAttribute('data-key') || ''] = 1;
+    });
+    var it = { key: miKey(d.label, used), label: d.label, reply: d.reply, tag: d.tag, handoff: false,
+      ask_prompt: d.prompt, ask_form: d.fields };
+    var el = miCard(it, 0);
+    document.getElementById('menuList').appendChild(el);
+    sel.value = '';
+    renderMenuPrev();
+    if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
   var automCanned = [];
@@ -1464,8 +1764,14 @@
       '<div class="sec"><h4>' + t2('aMenu') + '</h4>' +
       '<div class="hint">' + t2('aMenuHint') + '</div>' +
       fld(t2('aMenuPrompt'), 'f_menu_prompt', menu.prompt || '') +
+      fld(t2('aMenuKw'), 'f_menu_keywords', (menu.home_keywords || []).join(', ')) +
+      '<div class="hint">' + t2('aPrev') + '</div><div id="menuPrev" class="mprev"></div>' +
       '<div id="menuList"></div>' +
-      '<button type="button" class="logout" id="addMenuItem">' + t2('aAddMenu') + '</button></div>' +
+      '<div class="madd">' +
+        '<button type="button" class="logout" id="addMenuItem">' + t2('aAddMenu') + '</button>' +
+        '<select id="menuTplSel" class="m_tplsel"></select>' +
+        '<button type="button" class="logout" id="menuTplAdd">' + t2('aTplAdd') + '</button>' +
+      '</div></div>' +
       '<div class="sec"><h4>' + t2('aAskTexts') + '</h4>' +
       '<div class="hint">' + t2('aAskTextsHint') + '</div>' +
       fld(t2('aAskPhonePrompt'), 'f_ask_phone_prompt', askT.phone_prompt || '') +
@@ -1547,9 +1853,27 @@
     var rl = document.getElementById('rulesList');
     (rules || []).forEach(function (r) { rl.appendChild(ruleEl(r)); });
     document.getElementById('addRule').addEventListener('click', function () { rl.appendChild(ruleEl({ match: [], reply: '', tag: '' })); });
-    var ml = document.getElementById('menuList');
-    (menu.items || []).forEach(function (it) { ml.appendChild(menuItemEl(it)); });
-    document.getElementById('addMenuItem').addEventListener('click', function () { ml.appendChild(menuItemEl({ label: '', reply: '', tag: '', handoff: false })); });
+    initMenuEditor(menu);
+    document.getElementById('addMenuItem').addEventListener('click', function () {
+      var el = miCard({ label: '', reply: '', tag: '', handoff: false }, 0);
+      document.getElementById('menuList').appendChild(el);
+      el.classList.add('mi-open');
+      var li = el.querySelector('.m_label'); if (li) li.focus();
+      renderMenuPrev();
+    });
+    var tplAdd = document.getElementById('menuTplAdd');
+    if (tplAdd) tplAdd.addEventListener('click', menuAddFromTemplate);
+    var langSel = document.getElementById('f_lang');
+    if (langSel) langSel.addEventListener('change', function () {
+      var sel = document.getElementById('menuTplSel');
+      if (!sel) return;
+      var lang = menuTplLang();
+      var cur = sel.value;
+      sel.innerHTML = '<option value="">' + esc(t2('aTplPick')) + '</option>' + MENU_TPL.map(function (tp) {
+        return '<option value="' + tp.id + '">' + esc(tp[lang].label) + '</option>';
+      }).join('');
+      sel.value = cur;
+    });
     var cl = document.getElementById('cannedList');
     (automCanned || []).forEach(function (c) { cl.appendChild(cannedRowEl(c)); });
     document.getElementById('addCanned').addEventListener('click', function () { cl.appendChild(cannedRowEl({})); });
@@ -1615,11 +1939,13 @@
     var menuItems = collectMenu();
     var oldMenu = automSite.menu || {};
     if (typeof oldMenu === 'string') { try { oldMenu = JSON.parse(oldMenu); } catch (e) { oldMenu = {}; } }
+    var kwList = gv('f_menu_keywords').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x; });
     var menuBody = menuItems.length ? {
       prompt: gv('f_menu_prompt') || 'Elegí una opción:',
       items: menuItems,
-      home_keywords: (oldMenu.home_keywords && oldMenu.home_keywords.length) ? oldMenu.home_keywords : ['menu', 'menú', 'inicio']
+      home_keywords: kwList.length ? kwList : ((oldMenu.home_keywords && oldMenu.home_keywords.length) ? oldMenu.home_keywords : undefined)
     } : null;
+    if (menuBody && !menuBody.home_keywords) delete menuBody.home_keywords;
     if (menuBody && oldMenu.handoff_message) menuBody.handoff_message = oldMenu.handoff_message;
     var body = {
       menu: menuBody,
@@ -1677,6 +2003,14 @@
       if (!inp || !me || me.collectionName !== 'users') return Promise.resolve();
       return api('PATCH', '/api/collections/users/records/' + me.id, { signature: inp.value.trim() })
         .then(function (r) { me.signature = r.signature || ''; }).catch(function () {});
+    }
+    if (menuBody) {
+      var menuBad = validateMenu();
+      if (menuBad) {
+        document.getElementById('automMsg').textContent = menuBad.msg;
+        if (menuBad.card && menuBad.card.scrollIntoView) menuBad.card.scrollIntoView({ block: 'center' });
+        return;
+      }
     }
     document.getElementById('automMsg').textContent = t2('saving');
     api('PATCH', '/api/collections/chat_sites/records/' + automSite.id, body)
