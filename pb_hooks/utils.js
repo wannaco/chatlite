@@ -79,18 +79,23 @@ function messagesOf(convId, includeInternal) {
     if (opts && opts.length) m.options = opts;
     var cards = readJSONField(rows[i], "cards", null);
     if (cards && cards.length) m.cards = cards;
+    var collect = readJSONField(rows[i], "collect", null);
+    if (collect && collect.kind) m.collect = collect;
     out.push(m);
   }
   return out;
 }
 
-function addMessage(conv, role, body, options, linkUrl) {
+function addMessage(conv, role, body, options, linkUrl, collect) {
   var col = $app.findCollectionByNameOrId("chat_messages");
   var rec = new Record(col);
   rec.set("conversation", conv.id);
   rec.set("role", role);
   rec.set("body", body);
   if (options && options.length) rec.set("options", JSON.stringify(options));
+  // inline "collect" box: { kind: "phone" | "email" } -> the widget shows an
+  // input + Send + "No, thanks" under this bubble
+  if (collect && collect.kind) rec.set("collect", JSON.stringify(collect));
   // link previews: URLs in a bot/agent message (plus an explicit menu link)
   // become small cards the widget renders under the bubble. Visitor messages
   // are never fetched.
@@ -198,6 +203,28 @@ function normalizePhone(raw, dialCode) {
   return digits;
 }
 
+/**
+ * True when a visitor message is a refusal ("no thanks", "no gracias",
+ * "prefiero no", "later", "skip"…). The ask-for-phone/email step uses it to
+ * stop asking instead of looping on an answer it can never accept.
+ */
+function isDecline(text) {
+  var s = String(text || "").toLowerCase()
+    .replace(/[\u0300-\u036f]/g, "")        // strip accents
+    .replace(/[!?.,;:\u00a1\u00bf"'()]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!s) return false;
+  var exact = ["no", "nop", "nap", "nah", "nope", "no gracias", "no thanks", "no thank you",
+    "no thx", "no ty", "prefiero no", "prefiero no darlo", "no quiero", "no por ahora",
+    "ahora no", "not now", "luego", "mas tarde", "later", "skip", "paso", "maybe later",
+    "quizas despues", "despues", "otro dia"];
+  if (exact.indexOf(s) !== -1) return true;
+  var pref = ["no gracias", "no thanks", "prefiero no", "no quiero", "no por ahora"];
+  for (var i = 0; i < pref.length; i++) if (s.indexOf(pref[i]) === 0) return true;
+  return false;
+}
+
 /** Bot lines for the "ask for phone / email" step (site language). */
 function askText(site, kind, which) {
   var es = String(site.getString("lang") || "") === "es";
@@ -205,11 +232,14 @@ function askText(site, kind, which) {
   //                                                email_prompt, email_again, email_done }
   var custom = readJSONField(site, "ask_texts", null);
   if (custom && typeof custom === "object") {
-    var key = kind + "_" + (which === "again" ? "again" : (which === "done" ? "done" : "prompt"));
+    var key = kind + "_" + (which === "again" ? "again" : (which === "done" ? "done" : (which === "declined" ? "declined" : "prompt")));
     var v = custom[key];
     if (v && String(v).trim()) return String(v);
   }
   if (kind === "phone") {
+    if (which === "declined") return es
+      ? "Sin problema \u2014 no hace falta. Si alg\u00fan d\u00eda lo necesit\u00e1s, escribime por aqu\u00ed."
+      : "No problem \u2014 you don't have to. If you ever need it, just write here.";
     if (which === "again") return es
       ? "Mmm, eso no parece un n\u00famero de WhatsApp. \u00bfMe lo pas\u00e1s con el c\u00f3digo de pa\u00eds? (ej. +503 7123 4567)"
       : "Hmm, that doesn't look like a phone number. Could you send it with the country code? (e.g. +503 7123 4567)";
@@ -218,6 +248,9 @@ function askText(site, kind, which) {
       : "Thanks! I have your number. We can continue on WhatsApp if you like.";
     return es ? "\u00bfCu\u00e1l es tu n\u00famero de WhatsApp?" : "What's your WhatsApp number?";
   }
+  if (which === "declined") return es
+    ? "Sin problema \u2014 no hace falta. Seguimos por aqu\u00ed."
+    : "No problem \u2014 you don't have to. We'll keep talking here.";
   if (which === "again") return es
     ? "Mmm, eso no parece un correo. \u00bfMe lo pas\u00e1s de nuevo?"
     : "Hmm, that doesn't look like an email. Could you send it again?";
@@ -479,6 +512,16 @@ function runAutomations(site, visitor, conv, text) {
   var awaiting = String(conv.getString("awaiting") || "");
   if (awaiting === "phone" || awaiting === "email") {
     var answer = String(text || "").trim();
+
+    // the visitor would rather not give it -> stop asking (no endless loop)
+    if (isDecline(answer)) {
+      conv.set("awaiting", "");
+      conv.set("awaiting_tries", 0);
+      $app.save(conv);
+      addMessage(conv, "bot", askText(site, awaiting, "declined"));
+      return;
+    }
+
     if (awaiting === "phone") {
       var norm = normalizePhone(answer, site.getString("dial_code"));
       if (norm.length >= 8 && norm.length <= 15) {
@@ -504,15 +547,28 @@ function runAutomations(site, visitor, conv, text) {
         return;
       }
     }
-    // not a valid answer: let "menu" / "hola" / a numbered option escape, else ask again
+    // not a valid answer: let "menu" / "hola" / a numbered option escape,
+    // otherwise ask again — with the inline box — at most twice, then give up
     var lowAns = answer.toLowerCase();
     var escape = ["menu", "men\u00fa", "inicio", "hola", "hi", "hello", "buenas"];
-    if (escape.indexOf(lowAns) === -1 && !/^\d{1,2}(\.|\s|$)/.test(answer)) {
-      addMessage(conv, "bot", askText(site, awaiting, "again"));
+    if (escape.indexOf(lowAns) !== -1 || /^\d{1,2}(\.|\s|$)/.test(answer)) {
+      conv.set("awaiting", "");
+      conv.set("awaiting_tries", 0);
+      $app.save(conv);
+    } else {
+      var tries = conv.getInt("awaiting_tries") + 1;
+      if (tries >= 2) {
+        conv.set("awaiting", "");
+        conv.set("awaiting_tries", 0);
+        $app.save(conv);
+        addMessage(conv, "bot", askText(site, awaiting, "declined"));
+        return;
+      }
+      conv.set("awaiting_tries", tries);
+      $app.save(conv);
+      addMessage(conv, "bot", askText(site, awaiting, "again"), null, null, { kind: awaiting });
       return;
     }
-    conv.set("awaiting", "");
-    $app.save(conv);
   }
 
   // 0. menus: home keyword, or pick of the last menu's options
@@ -540,10 +596,12 @@ function runAutomations(site, visitor, conv, text) {
         if (hit.tag) addTag(conv, hit.tag);
         if (hit.ask === "phone" || hit.ask === "email") {
           conv.set("awaiting", hit.ask);
+          conv.set("awaiting_tries", 0);
           $app.save(conv);
-          // the option's reply (what this is about) first, then the question
+          // the option's reply (what this is about) first, then the question —
+          // the question carries a collect box (input + Send + "No, thanks")
           if (hit.reply) addMessage(conv, "bot", hit.reply);
-          addMessage(conv, "bot", askText(site, hit.ask));
+          addMessage(conv, "bot", askText(site, hit.ask), null, null, { kind: hit.ask });
           return;
         }
         if (hit.handoff) {
@@ -812,6 +870,8 @@ module.exports = {
   campaignClick: campaignClick,
   readJSONField: readJSONField,
   normalizePhone: normalizePhone,
+  isDecline: isDecline,
+  askText: askText,
   siteNow: siteNow,
   getMenu: getMenu,
   sendMenu: sendMenu,

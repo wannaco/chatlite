@@ -129,6 +129,33 @@ routerAdd("POST", "/api/chat/message", (e) => {
   return e.json(200, { messages: h.messagesOf(conv.id) });
 });
 
+// ── POST /api/chat/ask/decline ──────────────────────────────────────────────
+// "No, thanks" on the inline collect box: stop asking for the phone / email,
+// record the refusal and answer politely (no loop).
+routerAdd("POST", "/api/chat/ask/decline", (e) => {
+  var h = require(__hooks + "/utils.js");
+  var body = e.requestInfo().body || {};
+  var visitor = h.visitorByToken(body.token);
+  if (!visitor) return e.json(401, { error: "unknown_visitor" });
+  var conv = h.latestConversation(visitor.id);
+  if (!conv) return e.json(404, { error: "unknown_conversation" });
+
+  var awaiting = String(conv.getString("awaiting") || "");
+  if (awaiting !== "phone" && awaiting !== "email") {
+    return e.json(200, { messages: h.messagesOf(conv.id) });
+  }
+  var site = null;
+  try { site = $app.findRecordById("chat_sites", visitor.getString("site")); } catch (err) {}
+
+  // record the refusal as a visitor message so the inbox thread reads naturally
+  h.addMessage(conv, "visitor", toString(body.label || "No, gracias").substring(0, 200));
+  conv.set("awaiting", "");
+  conv.set("awaiting_tries", 0);
+  $app.save(conv);
+  if (site) h.addMessage(conv, "bot", h.askText(site, awaiting, "declined"));
+  return e.json(200, { messages: h.messagesOf(conv.id) });
+});
+
 // ── GET /api/chat/messages ─────────────────────────────────────────────────
 
 routerAdd("GET", "/api/chat/messages", (e) => {

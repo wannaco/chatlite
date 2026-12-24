@@ -167,15 +167,21 @@ Any menu option can ask for a contact detail instead of just replying: **⚙ →
 What the visitor sees:
 
 1. the option's **reply** (what it is about), then
-2. the **question** — *"What's your WhatsApp number?"* / *"What email should we use?"*
+2. the **question** — *"What's your WhatsApp number?"* / *"What email should we use?"* — with a small
+   **collect box** under the bubble: an input (telephone / email keyboard) plus **Send** and
+   **No, thanks**. Enter in the input sends it.
 3. the next message is read as the answer (`chat_conversations.awaiting`):
    - **phone** → digits normalised with the site's `dial_code` (`+503`, ⚙ → *Sitio y widget*), so
      `7123 4567` is stored as `50371234567`; accepted when the result is 8–15 digits. Saved on the
      visitor, tagged `lead`, then the confirmation line.
    - **email** → the address is lower-cased and saved on the visitor, tagged `lead`, confirmation.
-   - **not a valid answer** → the *"if the answer is not valid"* line is sent and the question stays
-     open; typing `menu` / `hola` / `hello` / a numbered option (`2`) skips the question and is
-     handled as usual.
+   - **No, thanks** (or typing a refusal: `no`, `no gracias`, `no thanks`, `prefiero no`, `later`,
+     `skip`…) → `POST /api/chat/ask/decline` clears the question and sends the *"if they say no"*
+     line — **no loop**. The refusal is recorded as a visitor message, so the thread reads naturally.
+   - **not a valid answer** → the *"if the answer is not valid"* line comes back **with the box
+     again**, and the bot asks **at most twice** (`chat_conversations.awaiting_tries`); after the
+     second miss it stops and sends the *"if they say no"* line. Typing `menu` / `hola` / `hello` / a
+     numbered option (`2`) skips the question immediately and is handled as usual.
 4. that phone / email is what the **contact panel** shows, what the **💬 Chat on WhatsApp** button
    uses, and what **Merge** matches on.
 
@@ -187,9 +193,11 @@ What the visitor sees:
 | Question — WhatsApp | `phone_prompt` | the visitor picks an option set to *ask for their WhatsApp number* |
 | If the answer is not valid | `phone_again` | the reply does not look like a phone number |
 | When saved | `phone_done` | a valid number was stored |
+| If they say no | `phone_declined` | the visitor presses *No, thanks*, types a refusal, or misses twice |
 | Question — email | `email_prompt` | the visitor picks an option set to *ask for their email* |
 | If the answer is not valid | `email_again` | the reply is not an email address |
 | When saved | `email_done` | a valid email was stored |
+| If they say no | `email_declined` | the visitor presses *No, thanks*, types a refusal, or misses twice |
 
 ---
 
@@ -377,6 +385,7 @@ agents.
 | `POST /api/chat/message` | widget | `{token, text}` → stores the message, runs the automations |
 | `GET /api/chat/messages?token=` | widget | poll (every 2.5 s while the chat is open) |
 | `POST /api/chat/agent-reply` | agent / superuser | `{conversation, text, internal?, sign?, signature?}` |
+| `POST /api/chat/ask/decline` | widget | `{token, label?}` — *No, thanks* on the collect box: clears the waiting question, records the refusal, sends the declined line |
 | `POST /api/chat/visitor/merge` | agent / superuser | `{from, into}` — moves the source contact's conversations to `into`, unions tags, appends notes, deletes the source (same site only) |
 
 Handlers live in `pb_hooks/chatlite.pb.js`; the shared logic (automations, menus, webhooks) is in
@@ -425,8 +434,8 @@ queue is exactly the conversations waiting for a human.
 |---|---|
 | `chat_sites` | one row per website: `site_key`, `name`, `lang`, `greeting`, `menu`, `ask_texts`, `hours`, `rules`, `timers`, `utc_offset`, `dial_code`, `whatsapp`, `accent`, `notify_webhook`, `notify_events`, `bot_enabled`, `enabled` |
 | `chat_visitors` | one per browser (a *contact*): `site`, `token`, `name`, `email`, `phone`, `page`, `last_seen`, `tags`, `notes`, `campaigns_seen` |
-| `chat_conversations` | `site`, `visitor`, `status`, `bot`, `assignee`, `agent`, `tags`, `awaiting`, `unread_agent`, `last_message_at`, `followup_sent`, `reminder_sent`, `campaign` |
-| `chat_messages` | `conversation`, `role` (`visitor`/`bot`/`agent`/`note`), `body`, `options` |
+| `chat_conversations` | `site`, `visitor`, `status`, `bot`, `assignee`, `agent`, `tags`, `awaiting`, `awaiting_tries`, `unread_agent`, `last_message_at`, `followup_sent`, `reminder_sent`, `campaign` |
+| `chat_messages` | `conversation`, `role` (`visitor`/`bot`/`agent`/`note`), `body`, `options`, `cards`, `collect` (`{kind:"phone"|"email"}` → the widget renders the inline box under that bubble) |
 | `chat_canned` | canned replies: `site`, `shortcut`, `title`, `body` |
 | `users` | agents (email, password, `name`, `role`, `signature`) |
 

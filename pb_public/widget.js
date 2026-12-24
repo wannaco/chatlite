@@ -34,7 +34,8 @@
       waLabel: 'Seguir por WhatsApp ↗',
       waMsg: 'Hola, vengo del chat de la web. Quiero hacer una consulta.',
       unavailable: 'El chat no está disponible ahora.',
-      connect: 'No se pudo conectar.'
+      connect: 'No se pudo conectar.',
+      collectSend: 'Enviar', collectNo: 'No, gracias', collectPhonePh: '+503 7123 4567', collectEmailPh: 'nombre@correo.com'
     },
     en: {
       chat: 'Chat', close: 'Close', open: 'Open chat',
@@ -44,7 +45,8 @@
       waLabel: 'Continue on WhatsApp ↗',
       waMsg: 'Hi, I am coming from the website chat. I would like to ask a question.',
       unavailable: 'Chat is not available right now.',
-      connect: 'Could not connect.'
+      connect: 'Could not connect.',
+      collectSend: 'Send', collectNo: 'No, thanks', collectPhonePh: '+503 7123 4567', collectEmailPh: 'name@email.com'
     }
   };
   // data-lang on the script tag wins; otherwise the site's `lang` field (default es)
@@ -93,6 +95,12 @@
     '.cl-wa{font-size:12.5px;text-align:center;text-decoration:none;color:var(--cl-accent,#0099e5);font-weight:600}',
     '.cl-note{font-size:11px;color:#8b98a5;text-align:center}',
     '.cl-opts{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:2px 0 6px}',
+    '.cl-collect{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px;width:82%;max-width:300px}',
+    '.cl-collect-in{flex:1 1 100%;min-width:0;border:1px solid #cfd6dd;border-radius:9px;padding:8px 10px;font:inherit;font-size:13px;background:#fff;color:#101318}',
+    '.cl-collect-in:focus{outline:none;border-color:var(--cl-accent,#0099e5)}',
+    '.cl-collect button{border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}',
+    '.cl-collect-send{background:var(--cl-accent,#0099e5);color:#fff;border:0}',
+    '.cl-collect-no{background:#fff;color:#5b6673;border:1px solid #cfd6dd}',
     '.cl-opt{background:#fff;border:1px solid var(--cl-accent,#0099e5);color:var(--cl-accent,#0099e5);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;text-align:left}',
     '.cl-opt:hover{background:var(--cl-accent,#0099e5);color:#fff}',
     '.cl-cards{display:flex;flex-direction:column;gap:6px;margin:2px 0 6px;width:82%;max-width:300px}',
@@ -210,6 +218,15 @@
         }
         html += '</div>';
       }
+      if (i === state.messages.length - 1 && m.collect && m.collect.kind) {
+        var ck = m.collect.kind === 'email' ? 'email' : 'tel';
+        var cph = ck === 'email' ? t('collectEmailPh') : t('collectPhonePh');
+        html += '<div class="cl-collect" data-kind="' + escapeHtml(m.collect.kind) + '">' +
+          '<input class="cl-collect-in" type="' + ck + '" inputmode="' + ck + '" autocomplete="off" placeholder="' + escapeHtml(cph) + '" maxlength="80">' +
+          '<button type="button" class="cl-collect-send">' + escapeHtml(t('collectSend')) + '</button>' +
+          '<button type="button" class="cl-collect-no">' + escapeHtml(t('collectNo')) + '</button>' +
+          '</div>';
+      }
       if (i === lastOpt && i === state.messages.length - 1 && m.options && m.options.length) {
         html += '<div class="cl-opts">';
         for (var j = 0; j < m.options.length; j++) {
@@ -325,11 +342,46 @@
     sendText(text);
   });
 
-  // menu option buttons
+  // "No, thanks" on the collect box -> stop asking for the phone / email
+  function declineAsk(label) {
+    if (state.sending || !state.token) return;
+    state.sending = true;
+    post('/api/chat/ask/decline', { token: state.token, label: label || '' })
+      .then(function (res) {
+        state.sending = false;
+        if (res.ok && res.json.messages) { state.messages = res.json.messages; renderMessages(); }
+      })
+      .catch(function () { state.sending = false; });
+  }
+
   body.addEventListener('click', function (ev) {
-    var el = ev.target && ev.target.closest ? ev.target.closest('.cl-opt') : null;
-    if (!el) return;
-    sendText(el.getAttribute('data-send'));
+    var tgt = ev.target;
+    if (!tgt || !tgt.closest) return;
+    // menu option buttons
+    var el = tgt.closest('.cl-opt');
+    if (el) { sendText(el.getAttribute('data-send')); return; }
+    // collect box: Send
+    var sendEl = tgt.closest('.cl-collect-send');
+    if (sendEl) {
+      var box = sendEl.closest('.cl-collect');
+      var inp = box ? box.querySelector('.cl-collect-in') : null;
+      var val = inp ? inp.value.trim() : '';
+      if (val) { inp.value = ''; sendText(val); } else if (inp) inp.focus();
+      return;
+    }
+    // collect box: No, thanks
+    var noEl = tgt.closest('.cl-collect-no');
+    if (noEl) { declineAsk(noEl.textContent.trim()); return; }
+  });
+
+  // Enter inside the collect input submits it
+  body.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' || !ev.target || !ev.target.classList) return;
+    if (!ev.target.classList.contains('cl-collect-in')) return;
+    ev.preventDefault();
+    var box = ev.target.closest('.cl-collect');
+    var btn = box ? box.querySelector('.cl-collect-send') : null;
+    if (btn) btn.click();
   });
 
   // ── campaigns (popups shown on matching pages) ───────────────────────────

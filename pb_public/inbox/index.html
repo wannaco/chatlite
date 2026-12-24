@@ -388,7 +388,7 @@
       aAskTexts: 'Textos al pedir WhatsApp o correo',
       aAskTextsHint: 'Déjalos vacíos para usar los textos por defecto (según el idioma del sitio).',
       aAskPhonePrompt: 'Pregunta — WhatsApp', aAskEmailPrompt: 'Pregunta — correo',
-      aAskAgain: 'Si la respuesta no sirve', aAskDone: 'Al guardar la respuesta',
+      aAskAgain: 'Si la respuesta no sirve', aAskDone: 'Al guardar la respuesta', aAskDeclined: 'Si dice que no',
       aAsk: 'Al elegirla:', aAskNone: 'solo responde', aAskPhone: 'pide el número de WhatsApp', aAskEmail: 'pide el correo electrónico',
       cContact: 'Contacto', cName: 'Nombre', cEmail: 'Correo', cPhone: 'WhatsApp / Teléfono', cTags: 'Etiquetas', cAddTag: 'agregar etiqueta…',
       cNotes: 'Notas', cNotesPh: 'Notas sobre este contacto…', cWa: 'Chatear por WhatsApp', cFirst: 'Primera vez', cLast: 'Última vez', cPage: 'Página',
@@ -437,7 +437,7 @@
       aAskTexts: 'Texts when asking for WhatsApp or email',
       aAskTextsHint: 'Leave empty to use the default texts (by the site language).',
       aAskPhonePrompt: 'Question — WhatsApp', aAskEmailPrompt: 'Question — email',
-      aAskAgain: 'If the answer is not valid', aAskDone: 'When saved',
+      aAskAgain: 'If the answer is not valid', aAskDone: 'When saved', aAskDeclined: 'If they say no',
       aAsk: 'When picked:', aAskNone: 'just reply', aAskPhone: 'ask for their WhatsApp number', aAskEmail: 'ask for their email',
       cContact: 'Contact', cName: 'Name', cEmail: 'Email', cPhone: 'WhatsApp / Phone', cTags: 'Tags', cAddTag: 'add tag…',
       cNotes: 'Notes', cNotesPh: 'Notes about this contact…', cWa: 'Chat on WhatsApp', cFirst: 'First seen', cLast: 'Last seen', cPage: 'Page',
@@ -1437,9 +1437,11 @@
       fld(t2('aAskPhonePrompt'), 'f_ask_phone_prompt', askT.phone_prompt || '') +
       fld(t2('aAskAgain'), 'f_ask_phone_again', askT.phone_again || '') +
       fld(t2('aAskDone'), 'f_ask_phone_done', askT.phone_done || '') +
+      fld(t2('aAskDeclined'), 'f_ask_phone_declined', askT.phone_declined || '') +
       fld(t2('aAskEmailPrompt'), 'f_ask_email_prompt', askT.email_prompt || '') +
       fld(t2('aAskAgain'), 'f_ask_email_again', askT.email_again || '') +
       fld(t2('aAskDone'), 'f_ask_email_done', askT.email_done || '') +
+      fld(t2('aAskDeclined'), 'f_ask_email_declined', askT.email_declined || '') +
       '</div>' +
       '<div class="sec"><h4>' + t2('aRules') + '</h4><div id="rulesList"></div>' +
       '<button type="button" class="logout" id="addRule">' + t2('aAddRule') + '</button></div>';
@@ -1589,7 +1591,9 @@
       menu: menuBody,
       ask_texts: {
         phone_prompt: gv('f_ask_phone_prompt'), phone_again: gv('f_ask_phone_again'), phone_done: gv('f_ask_phone_done'),
-        email_prompt: gv('f_ask_email_prompt'), email_again: gv('f_ask_email_again'), email_done: gv('f_ask_email_done')
+        phone_declined: gv('f_ask_phone_declined'),
+        email_prompt: gv('f_ask_email_prompt'), email_again: gv('f_ask_email_again'), email_done: gv('f_ask_email_done'),
+        email_declined: gv('f_ask_email_declined')
       },
       lang: (document.getElementById('f_lang') || {}).value || 'es',
       name: gv('f_name'),
