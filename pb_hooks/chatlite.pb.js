@@ -100,13 +100,30 @@ routerAdd("POST", "/api/chat/message", (e) => {
       conv.set("status", "pending");
       $app.save(conv);
     }
-    h.notifyWebhook(site, {
-      event: "chatlite.message",
-      site: site.getString("name"),
-      conversation: conv.id,
-      visitor: { name: visitor.getString("name"), email: visitor.getString("email"), phone: visitor.getString("phone") },
-      message: text,
-    });
+    // only ping the team when nobody is actually handling this chat:
+    // skip when it is assigned to an agent, or when an agent has already
+    // replied in it (the reply auto-assigns, so this covers both)
+    var assigned = conv.getString("assignee") || "";
+    var handled = false;
+    if (!assigned) {
+      var prev = $app.findRecordsByFilter(
+        "chat_messages",
+        "conversation = {:c} && role = 'agent'",
+        "-created",
+        1, 0,
+        { c: conv.id }
+      );
+      handled = prev.length > 0;
+    }
+    if (!assigned && !handled) {
+      h.notifyWebhook(site, {
+        event: "chatlite.message",
+        site: site.getString("name"),
+        conversation: conv.id,
+        visitor: { name: visitor.getString("name"), email: visitor.getString("email"), phone: visitor.getString("phone") },
+        message: text,
+      });
+    }
   }
 
   return e.json(200, { messages: h.messagesOf(conv.id) });
