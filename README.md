@@ -266,6 +266,8 @@ What the visitor sees:
 | If the answer is not valid | `email_again` | the reply is not an email address |
 | When saved | `email_done` | a valid email was stored |
 | If they say no | `email_declined` | the visitor presses *No, thanks*, types a refusal, or misses twice |
+| *name* / *text* | `name_prompt` … `text_declined` | the same four keys for the name and free-text asks |
+| *form* | `form_done`, `form_declined` | after a multi-field form is sent or skipped (its intro is the option's `ask_prompt`) |
 
 ---
 
@@ -463,10 +465,12 @@ Handlers live in `pb_hooks/chatlite.pb.js`; the shared logic (automations, menus
 ### Automations (after every visitor message, while the bot is on)
 
 1. **Menus** — clickable options shown in the widget; picking one replies, opens a **submenu**
-   (⚙ → Bot → *Submenú*, one nesting level), hands off to a human (`handoff: true` → bot off), or
-   **asks for the phone / email** (*Al elegirla / When picked* in the option editor — the next
-   message is stored on the visitor, the phone normalised with the site's `dial_code`, tagged
-   `lead`; see *Asking for the visitor's WhatsApp or email*).
+   (one level by default, deeper if the menu JSON nests them), hands off to a human
+   (`handoff: true` → bot off), or asks for something — phone / email / name / a free-text question
+   (*Al elegirla / When picked*) or a **multi-field form** (`ask_form`); the answer is stored on the
+   visitor (phone normalised with `dial_code`), tagged `lead` where it is contact data, and a
+   **hand-off option asks first and hands off after** (answer, *No, thanks* or two misses — see
+   *Asking the visitor something* and *A form with several fields*).
    Greetings like *hola* / *hey* open the menu; typing `1`, `2`… also works.
 2. **Business hours** — outside `hours` (site-local, `utc_offset`) send the away message once, tag
    `after-hours`.
