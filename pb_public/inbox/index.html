@@ -511,6 +511,7 @@
 
   function selectConv(id) {
     sel = conversations.find(function (c) { return c.id === id; }) || null;
+    try { history.replaceState(null, '', location.pathname + '?conv=' + encodeURIComponent(id)); } catch (e) {}
     document.getElementById('empty').style.display = 'none';
     document.getElementById('threadWrap').style.display = 'flex';
     document.getElementById('app').classList.add('thread-open');   // mobile: show the thread pane
@@ -519,6 +520,7 @@
 
   function showList() {
     sel = null;
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
     document.getElementById('app').classList.remove('thread-open');
     document.getElementById('threadWrap').style.display = 'none';
     document.getElementById('empty').style.display = 'flex';
@@ -925,6 +927,9 @@
     document.getElementById('app').classList.add('on');
     if (me && me.email) document.getElementById('siteLabel').textContent = me.email;
     loadConversations().then(function () {
+      var want = '';
+      try { want = new URLSearchParams(location.search).get('conv') || ''; } catch (e) {}
+      if (want && conversations.some(function (c) { return c.id === want; })) { selectConv(want); return; }
       if (conversations.length && window.innerWidth > 820) selectConv(conversations[0].id);
     });
     connectRealtime();

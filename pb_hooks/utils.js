@@ -180,13 +180,86 @@ function alreadySaid(convId, body) {
   return rows.length > 0;
 }
 
+function htmlEsc(s) {
+  return String(s == null ? "" : s).replace(/[&<>]/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c];
+  });
+}
+
+/** The app's public base URL (PocketBase meta.appURL), no trailing slash. */
+function appBaseUrl() {
+  try {
+    var u = String($app.settings().meta.appURL || "");
+    if (u && u.indexOf("localhost") === -1 && u.indexOf("127.0.0.1") === -1) return u.replace(/\/+$/, "");
+  } catch (err) {}
+  return "";
+}
+
+/**
+ * Google Chat card for a hand-off: what the chat is about (menu option, page,
+ * contact, tags), the last messages, and a button that opens the conversation
+ * in the inbox (?conv=<id> deep link).
+ */
+function handoffCard(payload) {
+  var es = payload.lang === "es";
+  var L = es
+    ? { who: "Visitante", title: " quiere hablar con una persona", about: "De qu\u00e9 se trata",
+        topic: "Inter\u00e9s", page: "P\u00e1gina", email: "Email", phone: "Tel\u00e9fono", tags: "Etiquetas",
+        conv: "Conversaci\u00f3n", visitor: "Visitante", agent: "Agente", bot: "Bot", open: "Abrir en el inbox" }
+    : { who: "Visitor", title: " wants to talk to a person", about: "What it\u2019s about",
+        topic: "Topic", page: "Page", email: "Email", phone: "Phone", tags: "Tags",
+        conv: "Conversation", visitor: "Visitor", agent: "Agent", bot: "Bot", open: "Open in inbox" };
+  var v = payload.visitor || {};
+  var who = v.name || v.email || v.phone || L.who;
+  var bits = [];
+  if (payload.option) bits.push("<b>" + L.topic + ":</b> " + htmlEsc(payload.option));
+  if (payload.page || v.page) bits.push("<b>" + L.page + ":</b> " + htmlEsc(payload.page || v.page));
+  if (v.email) bits.push("<b>" + L.email + ":</b> " + htmlEsc(v.email));
+  if (v.phone) bits.push("<b>" + L.phone + ":</b> " + htmlEsc(v.phone));
+  if (payload.tags && payload.tags.length) bits.push("<b>" + L.tags + ":</b> " + htmlEsc(payload.tags.join(" \u00b7 ")));
+  var sections = [{ header: L.about, widgets: [{ textParagraph: { text: bits.join("<br>") || "\u2014" } }] }];
+  var msgs = payload.messages || [];
+  if (msgs.length) {
+    var tr = msgs.map(function (m) {
+      var role = m.role === "visitor" ? L.visitor : (m.role === "agent" ? L.agent : L.bot);
+      return "<b>" + role + ":</b> " + htmlEsc(String(m.text || "").slice(0, 240));
+    }).join("<br>");
+    sections.push({ header: L.conv, widgets: [{ textParagraph: { text: tr } }] });
+  }
+  if (payload.url) {
+    sections.push({ widgets: [{ buttonList: { buttons: [{
+      text: L.open,
+      onClick: { openLink: { url: payload.url } },
+    }] } }] });
+  }
+  return { cardId: "chatlite-handoff", card: {
+    header: {
+      title: "\uD83D\uDE4B " + htmlEsc(who) + L.title,
+      subtitle: (payload.site || "ChatLite"),
+    },
+    sections: sections,
+  } };
+}
+
 function chatTextFor(payload) {
   var site = payload.site || "ChatLite";
   var v = payload.visitor || {};
+  var es = payload.lang === "es";
   var who = v.name || v.phone || v.email || "";
   if (payload.event === "chatlite.reminder") {
     return "⏰ Conversación esperando respuesta en " + site + (who ? " de " + who : "") +
       ": «" + (payload.message || "") + "»";
+  }
+  if (payload.event === "chatlite.handoff") {
+    var hl = es
+      ? ["\uD83D\uDE4B " + (who || "Un visitante") + " pide hablar con una persona en " + site]
+      : ["\uD83D\uDE4B " + (who || "A visitor") + " wants to talk to a person on " + site];
+    if (payload.option) hl.push((es ? "Tema: " : "Topic: ") + payload.option);
+    if (payload.page || v.page) hl.push((es ? "P\u00e1gina: " : "Page: ") + (payload.page || v.page));
+    var lastM = payload.messages && payload.messages.length ? payload.messages[payload.messages.length - 1] : null;
+    if (lastM) hl.push((es ? "\u00daltimo: \u00ab" : "Last: \u201c") + String(lastM.text || "").slice(0, 140) + (es ? "\u00bb" : "\u201d"));
+    if (payload.url) hl.push(payload.url);
+    return hl.join("\n");
   }
   if (payload.event === "chatlite.lead") {
     var parts = [];
@@ -234,7 +307,14 @@ function webhookRequest(url, payload) {
       },
     };
   }
-  if (u.indexOf("chat.googleapis.com") !== -1 || u.indexOf("hooks.slack.com") !== -1) {
+  if (u.indexOf("chat.googleapis.com") !== -1) {
+    // Google Chat: a hand-off goes as a card (topic + transcript + inbox button)
+    if (payload.event === "chatlite.handoff") {
+      return { body: JSON.stringify({ cardsV2: [handoffCard(payload)] }), headers: json };
+    }
+    return { body: JSON.stringify({ text: text }), headers: json };
+  }
+  if (u.indexOf("hooks.slack.com") !== -1) {
     return { body: JSON.stringify({ text: text }), headers: json };
   }
   if (u.indexOf("discord.com/api/webhooks") !== -1 ||
@@ -376,6 +456,30 @@ function runAutomations(site, visitor, conv, text) {
           conv.set("status", "pending");   // waiting for a human -> shows in the queue
           $app.save(conv);
           addTag(conv, "handoff");
+
+          // notify: what the chat is about + the last messages + a link to the inbox
+          var hist = messagesOf(conv.id, false);
+          var tail = hist.slice(Math.max(0, hist.length - 8)).map(function (m) {
+            return { role: m.role, text: String(m.body || "").slice(0, 300) };
+          });
+          var base = appBaseUrl();
+          notifyWebhook(site, {
+            event: "chatlite.handoff",
+            site: site.getString("name"),
+            lang: site.getString("lang") || "en",
+            conversation: conv.id,
+            option: hit.label || hit.key || "",
+            page: visitor.getString("page") || "",
+            tags: readJSONField(conv, "tags", []),
+            visitor: {
+              name: visitor.getString("name"),
+              email: visitor.getString("email"),
+              phone: visitor.getString("phone"),
+              page: visitor.getString("page"),
+            },
+            messages: tail,
+            url: base ? base + "/inbox/?conv=" + conv.id : "",
+          });
           return;
         }
         if (hit.submenu && hit.submenu.length) {
