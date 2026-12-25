@@ -26,6 +26,45 @@ function readJSONField(rec, field, fallback) {
   }
 }
 
+// ── anti-spam guards ────────────────────────────────────────────────────────
+// Fixed-window counters kept in PocketBase's in-memory store (per process, they
+// reset on restart) — enough to stop a loop or a bot without a new collection.
+/** true while the key is under `max` hits in the current `windowMs` window */
+function allowHit(key, max, windowMs) {
+  try {
+    var st = $app.store();
+    var now = Date.now();
+    var rec = st.get(key);
+    if (!rec || !rec.reset || now > rec.reset) {
+      st.set(key, { count: 1, reset: now + windowMs });
+      return true;
+    }
+    if (rec.count >= max) return false;
+    rec.count = rec.count + 1;
+    st.set(key, rec);
+    return true;
+  } catch (err) {
+    return true; // never block on a guard failure
+  }
+}
+
+/** the visitor's IP as the proxy chain reports it (Cloudflare / Traefik / direct) */
+function clientIP(e) {
+  try {
+    var info = e.requestInfo() || {};
+    var h = (info.headers) || {};
+    var cf = h["cf-connecting-ip"] || h["CF-Connecting-IP"];
+    if (cf) return String(cf).split(",")[0].trim();
+    var xff = h["x-forwarded-for"] || h["X-Forwarded-For"];
+    if (xff) return String(xff).split(",")[0].trim();
+    var xr = h["x-real-ip"] || h["X-Real-IP"];
+    if (xr) return String(xr).trim();
+    return String(e.realIP ? e.realIP() : "");
+  } catch (err) {
+    return "";
+  }
+}
+
 function siteByKey(key) {
   if (!key) return null;
   try {
@@ -437,6 +476,16 @@ function notifyWebhook(site, payload) {
   var on = readJSONField(site, "notify_events", null);
   if (on !== null && on !== undefined) {
     if (!on.length || on.indexOf(ev) === -1) return;
+  }
+  // burst protection: at most N notifications per event per site per hour
+  // (a bot looping hand-offs must not turn into 100 cards in the chat space)
+  var caps = { handoff: 6, lead: 12, message: 20, reminder: 20 };
+  var cap = caps[ev];
+  if (cap) {
+    if (!allowHit("notify:" + site.id + ":" + ev, cap, 3600 * 1000)) {
+      try { $app.logger().warn("chatlite webhook throttled", "event", ev, "site", site.id); } catch (err) {}
+      return;
+    }
   }
   try {
     var req = webhookRequest(url, payload);
@@ -1026,6 +1075,8 @@ module.exports = {
   readJSONField: readJSONField,
   normalizePhone: normalizePhone,
   isDecline: isDecline,
+  allowHit: allowHit,
+  clientIP: clientIP,
   askText: askText,
   siteNow: siteNow,
   getMenu: getMenu,

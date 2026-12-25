@@ -23,12 +23,20 @@ routerAdd("POST", "/api/chat/session", (e) => {
   if (visitor && visitor.getString("site") !== site.id) visitor = null;
 
   if (!visitor) {
+    // one browser can only start so many chats per hour (a bot creating
+    // thousands of sessions is the cheapest way to bloat the inbox)
+    var ip = h.clientIP(e);
+    var ipHash = ip ? $security.sha256(ip + "|" + site.id) : "";
+    if (!h.allowHit("sess:" + site.id + ":" + ipHash, 8, 3600 * 1000)) {
+      return e.json(429, { error: "rate_limited" });
+    }
     var vcol = $app.findCollectionByNameOrId("chat_visitors");
     visitor = new Record(vcol);
     visitor.set("site", site.id);
     visitor.set("token", $security.randomString(40));
     visitor.set("page", toString(body.page || ""));
     visitor.set("name", toString(body.name || ""));
+    if (ipHash) visitor.set("ip_hash", ipHash);
     visitor.set("last_seen", new Date().toISOString());
     $app.save(visitor);
 
@@ -90,6 +98,17 @@ routerAdd("POST", "/api/chat/message", (e) => {
     $app.save(conv);
   }
 
+  // honeypot: the widget's hidden field — only a bot fills it
+  if (toString(body.hp || "")) return e.json(200, { messages: h.messagesOf(conv.id) });
+  // pacing: 15 visitor messages a minute, 60 in a conversation
+  if (!h.allowHit("msg:" + conv.id, 15, 60 * 1000)) {
+    return e.json(429, { error: "too_fast" });
+  }
+  var sent = 0;
+  try {
+    sent = $app.findRecordsByFilter("chat_messages", "conversation = {:c} && role = 'visitor'", "", 100, 0, { c: conv.id }).length;
+  } catch (err) {}
+  if (sent >= 60) return e.json(429, { error: "conversation_limit" });
   h.addMessage(conv, "visitor", text);
 
   if (conv.getBool("bot")) {
@@ -143,6 +162,10 @@ routerAdd("POST", "/api/chat/form", (e) => {
   var site = null;
   try { site = $app.findRecordById("chat_sites", visitor.getString("site")); } catch (err) {}
 
+  // bot traps: hidden field filled, or the card submitted faster than a human can
+  if (toString(body.hp || "") || (body.el !== undefined && Number(body.el) < 800)) {
+    return e.json(200, { messages: h.messagesOf(conv.id) });
+  }
   var values = body.values || {};
   var existing = h.readJSONField(visitor, "answers", {}) || {};
   var pairs = [];
@@ -185,6 +208,7 @@ routerAdd("POST", "/api/chat/ask/decline", (e) => {
   var conv = h.latestConversation(visitor.id);
   if (!conv) return e.json(404, { error: "unknown_conversation" });
 
+  if (toString(body.hp || "")) return e.json(200, { messages: h.messagesOf(conv.id) });
   var awaiting = String(conv.getString("awaiting") || "");
   // the decline can also come from a form card (no awaiting state behind it)
   var kind = awaiting;

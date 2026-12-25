@@ -36,7 +36,8 @@
       unavailable: 'El chat no está disponible ahora.',
       connect: 'No se pudo conectar.',
       collectSend: 'Enviar', collectNo: 'No, gracias', collectPhonePh: '+503 7123 4567', collectEmailPh: 'nombre@correo.com',
-      collectNamePh: 'Tu nombre', collectTextPh: 'Tu respuesta', formPick: 'Elegí…'
+      collectNamePh: 'Tu nombre', collectTextPh: 'Tu respuesta', formPick: 'Elegí…',
+      tooFast: 'Estás escribiendo muy rápido — esperá un segundo.'
     },
     en: {
       chat: 'Chat', close: 'Close', open: 'Open chat',
@@ -48,7 +49,8 @@
       unavailable: 'Chat is not available right now.',
       connect: 'Could not connect.',
       collectSend: 'Send', collectNo: 'No, thanks', collectPhonePh: '+503 7123 4567', collectEmailPh: 'name@email.com',
-      collectNamePh: 'Your name', collectTextPh: 'Your answer', formPick: 'Pick\u2026'
+      collectNamePh: 'Your name', collectTextPh: 'Your answer', formPick: 'Pick\u2026',
+      tooFast: 'You are sending messages very fast \u2014 give it a second.'
     }
   };
   // data-lang on the script tag wins; otherwise the site's `lang` field (default es)
@@ -59,6 +61,7 @@
   }
 
   var state = {
+    boxAt: {},
     open: false,
     token: null,
     site: null,
@@ -100,6 +103,7 @@
     '.cl-collect{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px;width:82%;max-width:300px}',
     '.cl-nav{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 8px}',
     '.cl-frm{display:flex;flex-direction:column;gap:7px;margin:2px 0 8px;width:90%;max-width:320px;background:#fff;border:1px solid #e3e6ea;border-radius:12px;padding:10px}',
+    '.cl-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none}',
     '.cl-frm-r{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#5b6673}',
     '.cl-frm-in{border:1px solid #cfd6dd;border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;background:#fff;color:#101318;min-width:0;width:100%}',
     '.cl-frm-in:focus{outline:none;border-color:var(--cl-accent,#0099e5)}',
@@ -171,7 +175,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
-    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, json: j }; }); });
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, json: j }; }); });
   }
 
   var noteEl = root.querySelector('.cl-note');
@@ -230,6 +234,7 @@
         html += '</div>';
       }
       if (i === state.messages.length - 1 && m.collect && m.collect.kind === 'form') {
+        if (!state.boxAt[m.id]) state.boxAt[m.id] = Date.now();
         var fl = m.collect.fields || [];
         html += '<div class="cl-frm">';
         for (var fi = 0; fi < fl.length; fi++) {
@@ -251,11 +256,13 @@
           }
           html += '</label>';
         }
-        html += '<div class="cl-frm-btns">' +
+        html += '<input class="cl-hp" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+          '<div class="cl-frm-btns">' +
           '<button type="button" class="cl-frm-send">' + escapeHtml(t('collectSend')) + '</button>' +
           '<button type="button" class="cl-frm-no">' + escapeHtml(t('collectNo')) + '</button>' +
           '</div></div>';
       } else if (i === state.messages.length - 1 && m.collect && m.collect.kind) {
+        if (!state.boxAt[m.id]) state.boxAt[m.id] = Date.now();
         var kd = m.collect.kind;
         var ck = kd === 'email' ? 'email' : (kd === 'phone' ? 'tel' : 'text');
         var cph = kd === 'email' ? t('collectEmailPh')
@@ -265,6 +272,7 @@
           '<input class="cl-collect-in" type="' + ck + '" inputmode="' + ck + '" autocomplete="off" placeholder="' + escapeHtml(cph) + '" maxlength="80">' +
           '<button type="button" class="cl-collect-send">' + escapeHtml(t('collectSend')) + '</button>' +
           '<button type="button" class="cl-collect-no">' + escapeHtml(t('collectNo')) + '</button>' +
+          '<input class="cl-hp" tabindex="-1" autocomplete="off" aria-hidden="true">' +
           '</div>';
       }
       if (i === lastOpt && i === state.messages.length - 1 && m.options && m.options.length) {
@@ -371,6 +379,19 @@
   btn.addEventListener('click', function () { state.open ? close() : open(); });
   root.querySelector('.cl-close').addEventListener('click', close);
 
+  // ── bot traps: the hidden field a human never fills, and how long the card
+  //    was on screen before it was sent (a script posts in milliseconds)
+  function hpVal(rootSel) {
+    var el = (rootSel || root).querySelector('.cl-hp');
+    return el ? String(el.value || '') : '';
+  }
+  function boxElapsedMs() {
+    var last = state.messages.length ? state.messages[state.messages.length - 1] : null;
+    if (!last || !last.collect) return 5000;
+    var at = state.boxAt[last.id] || 0;
+    return at ? (Date.now() - at) : 5000;
+  }
+
   function sendText(text) {
     text = String(text || '').trim();
     if (!text || state.sending || !state.token) return;
@@ -378,10 +399,14 @@
     // optimistic
     state.messages.push({ id: 'tmp-' + Date.now(), role: 'visitor', body: text });
     renderMessages();
-    post('/api/chat/message', { token: state.token, text: text })
+    post('/api/chat/message', { token: state.token, text: text, hp: hpVal(), el: boxElapsedMs() })
       .then(function (res) {
         state.sending = false; sendBtn.disabled = false;
         if (res.ok && res.json.messages) { state.messages = res.json.messages; renderMessages(); }
+        else if (res.status === 429) {
+          state.messages.push({ id: 't429-' + Date.now(), role: 'bot', body: t('tooFast') });
+          renderMessages();
+        }
       })
       .catch(function () { state.sending = false; sendBtn.disabled = false; });
   }
@@ -398,10 +423,15 @@
   function sendForm(vals) {
     if (state.sending || !state.token) return;
     state.sending = true;
-    post('/api/chat/form', { token: state.token, values: vals })
+    var box = root.querySelector('.cl-frm');
+    post('/api/chat/form', { token: state.token, values: vals, hp: hpVal(box || root), el: boxElapsedMs() })
       .then(function (res) {
         state.sending = false;
         if (res.ok && res.json.messages) { state.messages = res.json.messages; renderMessages(); }
+        else if (res.status === 429) {
+          state.messages.push({ id: 't429-' + Date.now(), role: 'bot', body: t('tooFast') });
+          renderMessages();
+        }
       })
       .catch(function () { state.sending = false; });
   }
@@ -410,7 +440,7 @@
   function declineAsk(label, kind) {
     if (state.sending || !state.token) return;
     state.sending = true;
-    post('/api/chat/ask/decline', { token: state.token, label: label || '', kind: kind || '' })
+    post('/api/chat/ask/decline', { token: state.token, label: label || '', kind: kind || '', hp: hpVal() })
       .then(function (res) {
         state.sending = false;
         if (res.ok && res.json.messages) { state.messages = res.json.messages; renderMessages(); }

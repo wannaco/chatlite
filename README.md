@@ -572,6 +572,22 @@ python3 setup.py            # collections + the sample site
 
 ---
 
+## Spam and abuse protection
+
+The widget endpoints are public by design (no login), so ChatLite ships three layers:
+
+| layer | what it does |
+|---|---|
+| **PocketBase rate limiter** (`pb_hooks/ratelimit.pb.js`) | On boot it enables `settings.rateLimits` and adds the ChatLite rules if they are missing: `/api/chat/session` **6 / min**, `/api/chat/message` **40 / min**, `/api/` 300 / 10 s, plus PocketBase's own `*:auth` rule (login). Per IP; existing rules are never overwritten — tune them in `/_/` → *Settings* → *Rate limits*. A blocked request gets **429**. |
+| **Domain caps** (in the hooks) | **New chats**: 8 per hour per IP per site (`chat_visitors.ip_hash` = sha256 of IP + site, no raw IP stored) → `429 rate_limited`. **Messages**: 15 visitor messages a minute per conversation and 60 per conversation → `429 too_fast` / `conversation_limit` (the widget shows "you are sending messages very fast"). **Webhook burst**: at most 6 hand-offs, 12 leads, 20 messages and 20 reminders per site per hour — a bot looping *Talk to a human* can't turn into 100 cards in your chat space. Counters live in PocketBase's in-memory store and reset on restart. |
+| **Honeypot + timing** (widget) | The collect box and the multi-field form carry a hidden `hp` field (off-screen, `aria-hidden`, no tab stop) and send the milliseconds since the card appeared. A submission with `hp` filled is acknowledged and **thrown away**; a form sent in under 0.8 s is dropped the same way. |
+
+The limits are per IP — agents and visitors behind one office NAT share them, which is why the
+per-minute numbers are generous; the per-conversation pacing is what stops a loop. Blocked agent
+logins return 429 too (PocketBase `*:auth`, 2 requests / 3 s by default).
+
+---
+
 ## FAQ
 
 **Is this a Chatwoot replacement?** For *website chat* — yes: widget, inbox, agents, notes, canned
