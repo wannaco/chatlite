@@ -62,7 +62,7 @@
   .logout { background:none; border:1px solid var(--line); color:var(--dim); border-radius:7px; padding:5px 9px; font-size:12px; }
   .logout:hover { color:var(--text); }
   .filters { padding:10px 12px; border-bottom:1px solid var(--line); display:flex; gap:6px; }
-  .filters button { flex:1; background:transparent; border:1px solid var(--line); color:var(--dim); border-radius:7px; padding:5px 0; font-size:12px; }
+  .filters button { flex:1; background:transparent; border:1px solid var(--line); color:var(--dim); border-radius:7px; padding:5px 2px; font-size:12px; white-space:nowrap; }
   .filters button.on { border-color:var(--accent); color:var(--text); background:rgba(0,153,229,.12); }
   .filters input { flex:1; background:var(--ink); border:1px solid var(--line); color:var(--text); border-radius:7px; padding:6px 8px; font:inherit; font-size:12px; outline:none; }
   #list { flex:1; overflow-y:auto; }
@@ -76,6 +76,8 @@
   .conv .meta { display:flex; gap:5px; margin-top:5px; flex-wrap:wrap; }
   .tag { font-size:10.5px; padding:1px 6px; border-radius:999px; background:var(--panel2); color:var(--dim); border:1px solid var(--line); }
   .tag.bot { color:var(--accent); border-color:rgba(0,153,229,.4); }
+  .tag.st-closed { border-style:dashed; }
+  .thread-head button.reopen { color:var(--good); border-color:rgba(63,185,80,.5); }
   .tag.lead { color:var(--good); border-color:rgba(63,185,80,.4); }
   .tag.after-hours { color:var(--warn); border-color:rgba(210,153,34,.4); }
   .filters button.queue { color:var(--warn); }
@@ -300,6 +302,7 @@
       <button data-f="pending" id="queueBtn" class="queue">Cola</button>
       <button data-f="open" class="on" data-i18n="fOpen">Abiertas</button>
       <button data-f="all" data-i18n="fAll">Todas</button>
+      <button data-f="closed" data-i18n="fClosed">Cerradas</button>
       <button data-f="contacts" data-i18n="fContacts">Contactos</button>
     </div>
     <div class="filters" id="contactSearchWrap" style="display:none">
@@ -327,6 +330,7 @@
         <span class="sub" data-i18n="assignLbl">Asignar</span>
         <select id="assignSel" title="Asignar"></select>
         <button id="takeBot" data-i18n-title="takeBotTitle" title="Devolver la conversación al bot" data-i18n="botToggle">Bot on/off</button>
+        <button id="reopenConv" class="reopen" data-i18n="reopen" hidden>Reabrir</button>
         <button id="closeConv" data-i18n="close">Cerrar</button>
         <button id="contactBtn" title="Contact">👤</button>
       </div>
@@ -410,7 +414,7 @@
     es: {
       loginSub: 'Entrá con tu cuenta de administrador de PocketBase.', signIn: 'Entrar', demoSignIn: 'Entrar con la cuenta demo',
       badCreds: 'Credenciales inválidas', conversations: 'Conversaciones', connecting: 'conectando…', live: 'en vivo', reconnecting: 'reconectando…',
-      logout: 'Salir', fOpen: 'Abiertas', fAll: 'Todas', fQueue: 'Cola', queued: 'Esperando', assignedTo: 'Asignado a', meLbl: 'mío', assignLbl: 'Asignar',
+      logout: 'Salir', fOpen: 'Abiertas', fAll: 'Todas', fClosed: 'Cerradas', fQueue: 'Cola', queued: 'Esperando', assignedTo: 'Asignado a', meLbl: 'mío', assignLbl: 'Asignar',
       tSite: 'Sitio y widget', tBot: 'Bot', tHours: 'Horario', tNotify: 'Notificaciones', tTeam: 'Equipo', tAdvanced: 'Avanzado',
       copy: 'Copiar', copied: 'Copiado ✓', embedLbl: 'Código para tu web (al final del body)', siteKeyLbl: 'site_key del widget', siteIdLbl: 'ID del sitio',
       aWebhookHelp: 'El formato se detecta por la URL: ntfy (push al teléfono), Google Chat, Slack, Discord, o JSON crudo para n8n/Zapier.',
@@ -423,15 +427,19 @@
       tTimersHint: 'Se revisan cada minuto. El seguimiento sale tras el último mensaje del bot (con el bot activo) o del agente. El aviso de pendiente usa el webhook de la pestaña Notificaciones.',
       tPrev: 'Vista previa: lo que ve el visitante', tNoMsg: '(sin mensaje)',
       aSubmenu: 'Submenú', aAddSub: '+ Sub-opción', aSubPrompt: 'Pregunta del submenú', pickConv: 'Elegí una conversación', back: '← Chats',
-      botToggle: 'Bot on/off', takeBotTitle: 'Devolver la conversación al bot', close: 'Cerrar',
+      botToggle: 'Bot on/off', takeBotTitle: 'Devolver la conversación al bot', close: 'Cerrar', reopen: 'Reabrir',
       replyPh: 'Escribí tu respuesta… (Shift+Enter = nueva línea, / = respuestas rápidas)', send: 'Enviar', now: 'ahora', min: 'min', h: 'h',
       noConvs: 'Sin conversaciones', visitor: 'Visitante', agent: 'Agente', bot: 'Bot',
       botOn: 'bot activo', human: 'humano', closed: 'cerrada', botActive: 'Bot: activo', botOff: 'Bot: apagado (humano)',
+      cbVisitor: 'visitante', cbAgent: 'agente', cbAuto: 'auto',
+      closedByVisitor: 'cerrada por el visitante', closedByAgent: 'cerrada por un agente', closedByAuto: 'cerrada automáticamente',
       sendErr: 'No se pudo enviar: ',
       automations: 'Automatizaciones', save: 'Guardar', saving: 'Guardando…', saved: 'Guardado ✓',
       aMsgs: 'Mensajes', aName: 'Nombre del sitio', aGreeting: 'Saludo (primer mensaje del bot)', aAway: 'Mensaje fuera de horario',
       aWa: 'WhatsApp (solo números, con país)', aAccent: 'Color de acento', aWebhook: 'Webhook de notificación (n8n…)',
       aBotOn: 'Bot activo', aSiteOn: 'Sitio activo', aHours: 'Horario de atención', aRules: 'Reglas de palabras clave',
+      aVisitorClose: 'Permitir que el visitante termine el chat', aAfterClose: 'Después de cerrar',
+      aAfterCloseNew: 'Empezar una conversación nueva', aAfterCloseReopen: 'Reabrir la misma', aAfterCloseAsk: 'Ofrecer las dos',
       aTz: 'Zona horaria', aTzUtc: 'UTC (sin zona)', aTzNow: 'Ahora en esa zona:',
       aTzStale: 'El offset guardado no coincide con el de hoy \u2014 guard\u00e1 para actualizarlo',
       aTzHint: 'Los horarios de abajo se evalúan en esta zona.',
@@ -470,7 +478,7 @@
     en: {
       loginSub: 'Sign in with your PocketBase admin account.', signIn: 'Sign in', demoSignIn: 'Sign in with the demo account',
       badCreds: 'Invalid credentials', conversations: 'Conversations', connecting: 'connecting…', live: 'live', reconnecting: 'reconnecting…',
-      logout: 'Sign out', fOpen: 'Open', fAll: 'All', fQueue: 'Queue', queued: 'Waiting', assignedTo: 'Assigned to', meLbl: 'me', assignLbl: 'Assign',
+      logout: 'Sign out', fOpen: 'Open', fAll: 'All', fClosed: 'Closed', fQueue: 'Queue', queued: 'Waiting', assignedTo: 'Assigned to', meLbl: 'me', assignLbl: 'Assign',
       tSite: 'Site & widget', tBot: 'Bot', tHours: 'Hours', tNotify: 'Notifications', tTeam: 'Team', tAdvanced: 'Advanced',
       copy: 'Copy', copied: 'Copied ✓', embedLbl: 'Snippet for your site (end of body)', siteKeyLbl: 'widget site_key', siteIdLbl: 'Site ID',
       aWebhookHelp: 'Format auto-detected from the URL: ntfy (phone push), Google Chat, Slack, Discord, or raw JSON for n8n/Zapier.',
@@ -483,15 +491,19 @@
       tTimersHint: 'Checked every minute. The follow-up goes out after the last bot message (bot on) or the last agent message. The pending reminder uses the webhook from Notifications.',
       tPrev: 'Preview: what the visitor sees', tNoMsg: '(no message)',
       aSubmenu: 'Submenu', aAddSub: '+ Sub-option', aSubPrompt: 'Submenu prompt', pickConv: 'Pick a conversation', back: '← Chats',
-      botToggle: 'Bot on/off', takeBotTitle: 'Hand the conversation back to the bot', close: 'Close',
+      botToggle: 'Bot on/off', takeBotTitle: 'Hand the conversation back to the bot', close: 'Close', reopen: 'Reopen',
       replyPh: 'Write your reply… (Shift+Enter = new line, / = canned replies)', send: 'Send', now: 'just now', min: 'min', h: 'h',
       noConvs: 'No conversations', visitor: 'Visitor', agent: 'Agent', bot: 'Bot',
       botOn: 'bot on', human: 'human', closed: 'closed', botActive: 'Bot: on', botOff: 'Bot: off (human)',
+      cbVisitor: 'visitor', cbAgent: 'agent', cbAuto: 'auto',
+      closedByVisitor: 'closed by visitor', closedByAgent: 'closed by an agent', closedByAuto: 'closed automatically',
       sendErr: 'Could not send: ',
       automations: 'Automations', save: 'Save', saving: 'Saving…', saved: 'Saved ✓',
       aMsgs: 'Messages', aName: 'Site name', aGreeting: 'Greeting (first bot message)', aAway: 'Away message',
       aWa: 'WhatsApp (digits only, with country code)', aAccent: 'Accent colour', aWebhook: 'Notification webhook (n8n…)',
       aBotOn: 'Bot enabled', aSiteOn: 'Site enabled', aHours: 'Business hours', aRules: 'Keyword rules',
+      aVisitorClose: 'Let visitors end the chat', aAfterClose: 'After closing',
+      aAfterCloseNew: 'Start a new conversation', aAfterCloseReopen: 'Reopen the same one', aAfterCloseAsk: 'Offer both',
       aTz: 'Timezone', aTzUtc: 'UTC (no zone)', aTzNow: 'Now in that zone:',
       aTzStale: 'the saved offset does not match today\u2019s \u2014 save to update it',
       aTzHint: 'The hours below are evaluated in this timezone.',
@@ -900,6 +912,24 @@
     }).catch(function () {});
   }
 
+  // "closed · visitor · 5 min" style label for a closed conversation
+  function closedInfo(c) {
+    if (!c || c.status !== 'closed') return '';
+    var s = t2('closed');
+    if (c.closed_by === 'visitor') s += ' · ' + t2('closedByVisitor');
+    else if (c.closed_by === 'agent') s += ' · ' + t2('closedByAgent');
+    else if (c.closed_by === 'auto') s += ' · ' + t2('closedByAuto');
+    if (c.closed_at) s += ' · ' + when(c.closed_at);
+    return s;
+  }
+
+  function closedShort(c) {
+    if (c.closed_by === 'visitor') return t2('cbVisitor');
+    if (c.closed_by === 'agent') return t2('cbAgent');
+    if (c.closed_by === 'auto') return t2('cbAuto');
+    return '';
+  }
+
   function renderList() {
     if (filter === 'contacts') { renderContactsList(); return; }
     var base = conversations.filter(function (c) {
@@ -917,6 +947,7 @@
     }
     var list = base.filter(function (c) {
       if (filter === 'pending') return c.status === 'pending';
+      if (filter === 'closed') return c.status === 'closed';
       if (filter !== 'all' && c.status === 'closed') return false;
       return true;
     });
@@ -941,7 +972,7 @@
           (ag ? '<span class="assignee-chip" title="' + t2('assignedTo') + ' ' + esc(agName) + '"><span class="av" style="background:' + agentColor(c.assignee) + '">' + esc(agentInitials(agName)) + '</span>' + esc(agentShort(agName)) + (isMine ? ' · ' + t2('meLbl') : '') + '</span>' : '') +
           (c.bot ? '<span class="tag bot">' + t2('botOn') + '</span>' : '<span class="tag">' + t2('human') + '</span>') +
           tags.filter(function (t) { return !(isPending && t === 'handoff'); }).map(function (t) { return '<span class="tag ' + esc(t) + '">' + esc(t) + '</span>'; }).join('') +
-          (c.status === 'closed' ? '<span class="tag">' + t2('closed') + '</span>' : '') +
+          (c.status === 'closed' ? '<span class="tag st-closed" title="' + esc(closedInfo(c)) + '">' + t2('closed') + (closedShort(c) ? ' · ' + esc(closedShort(c)) : '') + '</span>' : '') +
         '</div></div>';
     }).join('') || '<div style="padding:20px;color:var(--dim)">' + t2('noConvs') + '</div>';
   }
@@ -955,7 +986,11 @@
     if (v.email) bits.push('✉️ ' + v.email);
     if (v.page) bits.push('↗ ' + v.page);
     if (sel.campaign) bits.push('📣 ' + sel.campaign);
+    if (sel.status === 'closed') bits.push('🗙 ' + closedInfo(sel));
     document.getElementById('tName').textContent = who;
+    var rb = document.getElementById('reopenConv'), cb = document.getElementById('closeConv');
+    if (rb) rb.hidden = sel.status !== 'closed';
+    if (cb) cb.hidden = sel.status === 'closed';
     document.getElementById('tSub').textContent = bits.join('  ·  ');
     document.getElementById('takeBot').textContent = sel.bot ? t2('botActive') : t2('botOff');
     var asel = document.getElementById('assignSel');
@@ -1167,7 +1202,7 @@
     })
       .then(function (d) {
         messages = d.messages || messages;
-        if (!internal) { sel.bot = false; sel.status = 'open'; }
+        if (!internal) { sel.bot = false; sel.status = 'open'; sel.closed_by = ''; sel.closed_at = ''; }
         document.getElementById('internalNote').checked = false;
         renderThread(); renderThreadHead(); renderList();
       })
@@ -1178,8 +1213,16 @@
 
   document.getElementById('closeConv').addEventListener('click', function () {
     if (!sel) return;
-    api('PATCH', '/api/collections/chat_conversations/records/' + sel.id, { status: 'closed', unread_agent: 0 })
-      .then(function (c) { Object.assign(sel, c); renderList(); });
+    api('PATCH', '/api/collections/chat_conversations/records/' + sel.id,
+      { status: 'closed', unread_agent: 0, closed_by: 'agent', closed_at: new Date().toISOString() })
+      .then(function (c) { Object.assign(sel, c); renderList(); renderThreadHead(); });
+  });
+
+  document.getElementById('reopenConv').addEventListener('click', function () {
+    if (!sel) return;
+    api('PATCH', '/api/collections/chat_conversations/records/' + sel.id,
+      { status: 'open', closed_by: '', closed_at: '' })
+      .then(function (c) { Object.assign(sel, c); renderList(); renderThreadHead(); });
   });
 
   document.getElementById('takeBot').addEventListener('click', function () {
@@ -1819,6 +1862,12 @@
       fld(t2('aAccent'), 'f_accent', s.accent || '#0099e5', 'color') +
       fld(t2('aWa'), 'f_whatsapp', s.whatsapp) +
       '<label class="chk"><input type="checkbox" id="f_enabled"' + (s.enabled ? ' checked' : '') + '> ' + t2('aSiteOn') + '</label>' +
+      '<label class="chk"><input type="checkbox" id="f_visitor_close"' + (s.visitor_close ? ' checked' : '') + '> ' + t2('aVisitorClose') + '</label>' +
+      '<label class="fld">' + t2('aAfterClose') + '<select id="f_after_close">' +
+        '<option value="new"' + ((s.after_close || 'new') === 'new' ? ' selected' : '') + '>' + t2('aAfterCloseNew') + '</option>' +
+        '<option value="reopen"' + (s.after_close === 'reopen' ? ' selected' : '') + '>' + t2('aAfterCloseReopen') + '</option>' +
+        '<option value="ask"' + (s.after_close === 'ask' ? ' selected' : '') + '>' + t2('aAfterCloseAsk') + '</option>' +
+      '</select></label>' +
       '</div>';
 
     // 2 · bot: switch + greeting + menu + keyword rules
@@ -2057,6 +2106,8 @@
         var el = document.getElementById('f_ev_' + k);
         return el && el.checked;
       }),
+      visitor_close: document.getElementById('f_visitor_close').checked,
+      after_close: (document.getElementById('f_after_close') || {}).value || 'new',
       bot_enabled: document.getElementById('f_bot').checked,
       enabled: document.getElementById('f_enabled').checked,
       hours: hours,

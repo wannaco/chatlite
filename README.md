@@ -132,6 +132,9 @@ The script is loaded with `defer`, so if the button can be clicked before it lan
 | Signature | tick **Firma**; edit it in ⚙ → *Equipo* → *Mi firma* |
 | Campaigns (popup on a page) | sidebar 📣 **Campañas** — name, enabled, URL rules, delay in seconds, message, image, CTA (open chat with a prefilled text, or open a link), once per visitor; impressions / clicks on each card |
 | Take over / give back the bot | **Bot: …** button in the thread header |
+| Close / reopen a conversation | **Cerrar / Close** in the thread header; closed threads leave *Abiertas* and show under the **Cerradas / Closed** filter. **Reabrir / Reopen** sets it back to `open` (an agent reply reopens it too) |
+| Who closed it | the closed thread header and the list chip say **visitante / agente / auto** (with the time) — see *Closing a conversation* |
+| Let visitors close the chat | ⚙ → *Sitio y widget* → **Permitir que el visitante termine el chat** + **Después de cerrar** — see *Closing a conversation* |
 | Site filter | dropdown at the top of the sidebar |
 | Contacts & history | sidebar **Contactos / Contacts** filter (with search) or the **👤** button in the thread — see *Contacts* below |
 | Ask the visitor's WhatsApp / email | ⚙ → Bot → the option → **Al elegirla / When picked** → *ask for their WhatsApp number* / *ask for their email* (wording in *Textos al pedir WhatsApp o correo*) |
@@ -451,9 +454,12 @@ agents.
 
 | Route | Who | What |
 |---|---|---|
-| `POST /api/chat/session` | widget | `{site_key, token?, page?}` → visitor token, site config, messages |
-| `POST /api/chat/message` | widget | `{token, text}` → stores the message, runs the automations |
-| `GET /api/chat/messages?token=` | widget | poll (every 2.5 s while the chat is open) |
+| `POST /api/chat/session` | widget | `{site_key, token?, page?}` → visitor token, site config, messages, `conversation`, `status` |
+| `POST /api/chat/message` | widget | `{token, text}` → stores the message, runs the automations; after a close it reopens the chat in `reopen` mode, otherwise starts a new conversation |
+| `GET /api/chat/messages?token=` | widget | poll (every 2.5 s while the chat is open) → `messages`, `conversation`, `status`, `closed_by`, `visitor_close`, `after_close` |
+| `POST /api/chat/close` | widget | `{token}` — the visitor ends the chat (`403` unless the site has `visitor_close`); returns the thread + `after_close` |
+| `POST /api/chat/reopen` | widget | `{token}` — reopens the closed conversation (`403` when `after_close` is `new`) |
+| `POST /api/chat/conversation/new` | widget | `{token}` — starts a fresh conversation (greeting + menu), or returns the open one unchanged |
 | `POST /api/chat/agent-reply` | agent / superuser | `{conversation, text, internal?, sign?, signature?}` |
 | `POST /api/chat/ask/decline` | widget | `{token, label?}` — *No, thanks* on the collect box: clears the waiting question, records the refusal, sends the declined line |
 | `POST /api/chat/visitor/merge` | agent / superuser | `{from, into}` — moves the source contact's conversations to `into`, unions tags, appends notes, deletes the source (same site only) |
@@ -527,13 +533,46 @@ A conversation lands in the sidebar **Cola (N)** filter when the visitor asks fo
 `handoff: true`) or sends a message while the bot is off. An agent reply sets it back to `open` — so the
 queue is exactly the conversations waiting for a human.
 
+### Closing a conversation
+
+Chatwoot lets the visitor *end* a chat; ChatLite does the same with two site switches and one extra
+field so you can see who closed it:
+
+- **Let the visitor close the chat** — ⚙ → *Sitio y widget* → **Permitir que el visitante termine el
+  chat** (`chat_sites.visitor_close`, **off** by default). With it on, the widget header shows an
+  end-chat icon. A click calls `POST /api/chat/close`: the conversation becomes `closed`, its
+  pending / awaiting state is cleared, and the reply box is replaced by a *chat ended* card.
+- **What happens after a close** — **Después de cerrar** (`chat_sites.after_close`, default `new`):
+
+| value | The visitor sees | Typing a message afterwards |
+|---|---|---|
+| `new` (default) | **Empezar una conversación nueva** | always starts a brand-new conversation |
+| `reopen` | **Reabrir esta conversación** | reopens the same conversation (`status = open`) |
+| `ask` | both buttons | starts a new conversation |
+
+  `POST /api/chat/reopen` is refused (`403`) when the mode is `new`, and
+  `POST /api/chat/conversation/new` returns the open conversation as it is instead of piling up
+  duplicates. Closing does **not** reset the 24-hour message cap (see *Spam and abuse protection*).
+- **Who closed it** — every close stores `closed_by` (`visitor` · `agent` · `auto`, the last one from
+  the idle / auto-close timers) and `closed_at`. The thread header reads *cerrada por el visitante ·
+  hace 5 min* and the list chip is **visitante / agente / auto**.
+
+In the inbox, **Cerrar / Close** marks the thread `closed`, `closed_by = agent`; **Reabrir / Reopen**
+puts it back to `open` and clears `closed_by`; an agent reply reopens it as well. Closed threads are
+hidden from *Abiertas* and have their own **Cerradas / Closed** filter in the sidebar.
+
+Chatwoot reference: its widget only lets a visitor *resolve* (end) a conversation (`end_conversation`),
+`allow_messages_after_resolved` decides whether they can keep typing in it afterwards, and
+`lock_to_single_conversation` (reopen vs. new) is only honoured by its non-widget channels. ChatLite's
+`after_close` folds those two into one choice, and adds an explicit Reopen button.
+
 ### Collections
 
 | Collection | Purpose |
 |---|---|
-| `chat_sites` | one row per website: `site_key`, `name`, `lang`, `greeting`, `menu`, `ask_texts`, `hours`, `rules`, `timers`, `utc_offset`, `dial_code`, `whatsapp`, `accent`, `notify_webhook`, `notify_events`, `bot_enabled`, `enabled` |
+| `chat_sites` | one row per website: `site_key`, `name`, `lang`, `greeting`, `menu`, `ask_texts`, `hours`, `rules`, `timers`, `utc_offset`, `dial_code`, `whatsapp`, `accent`, `notify_webhook`, `notify_events`, `bot_enabled`, `visitor_close`, `after_close` (`new`/`reopen`/`ask`), `enabled` |
 | `chat_visitors` | one per browser (a *contact*): `site`, `token`, `name`, `email`, `phone`, `page`, `last_seen`, `tags`, `notes`, `answers`, `campaigns_seen` |
-| `chat_conversations` | `site`, `visitor`, `status`, `bot`, `assignee`, `agent`, `tags`, `awaiting`, `awaiting_tries`, `awaiting_key`, `menu_path`, `unread_agent`, `last_message_at`, `followup_sent`, `reminder_sent`, `campaign` |
+| `chat_conversations` | `site`, `visitor`, `status`, `closed_by` (`visitor`/`agent`/`auto`), `closed_at`, `bot`, `assignee`, `agent`, `tags`, `awaiting`, `awaiting_tries`, `awaiting_key`, `menu_path`, `unread_agent`, `last_message_at`, `followup_sent`, `reminder_sent`, `campaign` |
 | `chat_messages` | `conversation`, `role` (`visitor`/`bot`/`agent`/`note`), `body`, `options`, `cards`, `collect` (`{kind:"phone"|"email"}` → the widget renders the inline box under that bubble) |
 | `chat_canned` | canned replies: `site`, `shortcut`, `title`, `body` |
 | `users` | agents (email, password, `name`, `role`, `signature`) |
@@ -579,11 +618,11 @@ The widget endpoints are public by design (no login), so ChatLite ships three la
 | layer | what it does |
 |---|---|
 | **PocketBase rate limiter** (`pb_hooks/ratelimit.pb.js`) | On boot it enables `settings.rateLimits` and adds the ChatLite rules if they are missing: `/api/chat/session` **6 / min**, `/api/chat/message` **40 / min**, `/api/` 300 / 10 s, plus PocketBase's own `*:auth` rule (login). Per IP; existing rules are never overwritten — tune them in `/_/` → *Settings* → *Rate limits*. A blocked request gets **429**. |
-| **Domain caps** (in the hooks) | **New chats**: 8 per hour per IP per site (`chat_visitors.ip_hash` = sha256 of IP + site, no raw IP stored) → `429 rate_limited`. **Messages**: 15 visitor messages a minute per conversation and 60 per conversation → `429 too_fast` / `conversation_limit` (the widget shows "you are sending messages very fast"). **Webhook burst**: at most 6 hand-offs, 12 leads, 20 messages and 20 reminders per site per hour — a bot looping *Talk to a human* can't turn into 100 cards in your chat space. Counters live in PocketBase's in-memory store and reset on restart. |
+| **Domain caps** (in the hooks) | **New chats**: 8 per hour per IP per site (`chat_visitors.ip_hash` = sha256 of IP + site, no raw IP stored) → `429 rate_limited`. **Messages**: 15 visitor messages a minute and 60 per visitor per 24 h across all of their conversations (closing the chat and starting a new one does not reset it) → `429 too_fast` / `conversation_limit` (the widget shows "you are sending messages very fast"). **Webhook burst**: at most 6 hand-offs, 12 leads, 20 messages and 20 reminders per site per hour — a bot looping *Talk to a human* can't turn into 100 cards in your chat space. Counters live in PocketBase's in-memory store and reset on restart. |
 | **Honeypot + timing** (widget) | The collect box and the multi-field form carry a hidden `hp` field (off-screen, `aria-hidden`, no tab stop) and send the milliseconds since the card appeared. A submission with `hp` filled is acknowledged and **thrown away**; a form sent in under 0.8 s is dropped the same way. |
 
 The limits are per IP — agents and visitors behind one office NAT share them, which is why the
-per-minute numbers are generous; the per-conversation pacing is what stops a loop. Blocked agent
+per-minute numbers are generous; the per-visitor pacing is what stops a loop. Blocked agent
 logins return 429 too (PocketBase `*:auth`, 2 requests / 3 s by default).
 
 ---

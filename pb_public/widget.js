@@ -37,7 +37,9 @@
       connect: 'No se pudo conectar.',
       collectSend: 'Enviar', collectNo: 'No, gracias', collectPhonePh: '+503 7123 4567', collectEmailPh: 'nombre@correo.com',
       collectNamePh: 'Tu nombre', collectTextPh: 'Tu respuesta', formPick: 'Elegí…',
-      tooFast: 'Estás escribiendo muy rápido — esperá un segundo.'
+      tooFast: 'Estás escribiendo muy rápido — esperá un segundo.',
+      end: 'Terminar chat', ended: 'Chat terminado',
+      startNew: 'Iniciar nueva conversación', reopen: 'Reabrir esta conversación'
     },
     en: {
       chat: 'Chat', close: 'Close', open: 'Open chat',
@@ -50,7 +52,9 @@
       connect: 'Could not connect.',
       collectSend: 'Send', collectNo: 'No, thanks', collectPhonePh: '+503 7123 4567', collectEmailPh: 'name@email.com',
       collectNamePh: 'Your name', collectTextPh: 'Your answer', formPick: 'Pick\u2026',
-      tooFast: 'You are sending messages very fast \u2014 give it a second.'
+      tooFast: 'You are sending messages very fast \u2014 give it a second.',
+      end: 'End chat', ended: 'Chat ended',
+      startNew: 'Start a new conversation', reopen: 'Reopen this conversation'
     }
   };
   // data-lang on the script tag wins; otherwise the site's `lang` field (default es)
@@ -69,7 +73,12 @@
     sending: false,
     polling: null,
     unread: 0,
-    seen: 0
+    seen: 0,
+    status: null,
+    convId: null,
+    closedBy: '',
+    afterClose: 'new',
+    visitorClose: false
   };
 
   try { state.token = localStorage.getItem(STORE) || null; } catch (e) {}
@@ -86,6 +95,14 @@
     '.cl-head{background:var(--cl-accent,#0099e5);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between}',
     '.cl-head b{font-size:15px}',
     '.cl-close{background:none;border:0;color:#fff;font-size:22px;line-height:1;cursor:pointer;opacity:.85;padding:0 4px}',
+    '.cl-acts{display:flex;align-items:center;gap:4px}',
+    '.cl-end{display:none;background:none;border:0;color:#fff;cursor:pointer;opacity:.85;padding:0 4px;align-items:center}',
+    '.cl-end.cl-on{display:inline-flex}',
+    '.cl-ended{display:flex;flex-direction:column;gap:8px}',
+    '.cl-ended-t{font-size:12px;color:#8b98a5;text-align:center}',
+    '.cl-endbtn{border:0;border-radius:10px;background:var(--cl-accent,#0099e5);color:#fff;font:inherit;font-weight:600;padding:9px 12px;cursor:pointer}',
+    '.cl-endbtn.cl-ghost{background:#fff;color:var(--cl-accent,#0099e5);border:1px solid var(--cl-accent,#0099e5)}',
+    '.cl-ended-div{font-size:11px;color:#8b98a5;text-align:center;margin:6px 0 2px}',
     '.cl-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:#f6f7f9}',
     '.cl-msg{max-width:82%;padding:8px 12px;border-radius:14px;white-space:pre-wrap;word-break:break-word}',
     '.cl-msg.cl-visitor{align-self:flex-end;background:var(--cl-accent,#0099e5);color:#fff;border-bottom-right-radius:4px}',
@@ -143,11 +160,18 @@
   root.style.position = 'fixed';
   root.innerHTML =
     '<div class="cl-panel" role="dialog" aria-label="' + t('chat') + '">' +
-      '<div class="cl-head"><b class="cl-title">' + t('chat') + '</b><button class="cl-close" aria-label="' + t('close') + '">×</button></div>' +
+      '<div class="cl-head"><b class="cl-title">' + t('chat') + '</b><span class="cl-acts">' +
+        '<button type="button" class="cl-end" aria-label="' + t('end') + '" title="' + t('end') + '">' +
+          '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>' +
+        '</button>' +
+        '<button class="cl-close" aria-label="' + t('close') + '">×</button></span></div>' +
       '<div class="cl-body"></div>' +
       '<div class="cl-foot">' +
         '<form class="cl-form"><input class="cl-input" type="text" autocomplete="off" placeholder="' + t('placeholder') + '" maxlength="1000">' +
         '<button class="cl-send" type="submit">' + t('send') + '</button></form>' +
+        '<div class="cl-ended" style="display:none"><div class="cl-ended-t"></div>' +
+          '<button type="button" class="cl-endbtn cl-new"></button>' +
+          '<button type="button" class="cl-endbtn cl-ghost cl-reopen"></button></div>' +
         '<a class="cl-wa" target="_blank" rel="noopener" style="display:none"></a>' +
         '<div class="cl-note">' + t('note') + '</div>' +
       '</div>' +
@@ -168,6 +192,11 @@
   var badge = root.querySelector('.cl-badge');
   var title = root.querySelector('.cl-title');
   var waLink = root.querySelector('.cl-wa');
+  var endBtn = root.querySelector('.cl-end');
+  var endedEl = root.querySelector('.cl-ended');
+  var endedText = root.querySelector('.cl-ended-t');
+  var newBtn = root.querySelector('.cl-new');
+  var reopenBtn = root.querySelector('.cl-reopen');
 
   // ── api ──────────────────────────────────────────────────────────────────
   function post(path, data) {
@@ -188,14 +217,67 @@
     input.placeholder = t('placeholder');
     sendBtn.textContent = t('send');
     root.querySelector('.cl-close').setAttribute('aria-label', t('close'));
+    endBtn.setAttribute('aria-label', t('end'));
+    endBtn.setAttribute('title', t('end'));
     btn.setAttribute('aria-label', t('open'));
     applyNote();
     if (state.site && state.site.whatsapp) waLink.textContent = t('waLabel');
+    applyFoot();
+  }
+
+  // footer: reply box while the chat is live, or the after-close actions
+  function applyFoot() {
+    var closed = state.status === 'closed';
+    form.style.display = closed ? 'none' : '';
+    endedEl.style.display = closed ? '' : 'none';
+    endBtn.classList.toggle('cl-on', !closed && state.visitorClose && !!state.token && !!state.convId);
+    if (!closed) return;
+    var mode = state.afterClose || 'new';
+    endedText.textContent = t('ended');
+    newBtn.textContent = t('startNew');
+    reopenBtn.textContent = t('reopen');
+    newBtn.style.display = (mode === 'new' || mode === 'ask') ? '' : 'none';
+    reopenBtn.style.display = (mode === 'reopen' || mode === 'ask') ? '' : 'none';
+  }
+
+  // one shape for every server reply: session, messages, close, reopen, new
+  function applyPayload(d, force) {
+    if (!d) return;
+    var changed = !!force;
+    if (d.conversation !== undefined && d.conversation !== state.convId) { state.convId = d.conversation; changed = true; }
+    if (d.status !== undefined && d.status !== state.status) { state.status = d.status; changed = true; }
+    if (d.closed_by !== undefined) state.closedBy = d.closed_by || '';
+    if (d.visitor_close !== undefined) state.visitorClose = !!d.visitor_close;
+    if (d.after_close !== undefined) state.afterClose = d.after_close || 'new';
+    if (d.messages && (force || d.messages.length !== state.messages.length)) { state.messages = d.messages; changed = true; }
+    if (changed) renderMessages();
+    applyFoot();
+  }
+
+  function endChat() {
+    if (!state.token) return;
+    post('/api/chat/close', { token: state.token })
+      .then(function (res) { if (res.ok) applyPayload(res.json, true); })
+      .catch(function () {});
+  }
+  function startNew() {
+    if (!state.token) return;
+    post('/api/chat/conversation/new', { token: state.token })
+      .then(function (res) { if (res.ok) { applyPayload(res.json, true); input.focus(); } })
+      .catch(function () {});
+  }
+  function reopenChat() {
+    if (!state.token) return;
+    post('/api/chat/reopen', { token: state.token })
+      .then(function (res) { if (res.ok) { applyPayload(res.json, true); input.focus(); } })
+      .catch(function () {});
   }
 
   function applySite(site) {
     if (!site) return;
     state.site = site;
+    state.afterClose = site.after_close || 'new';
+    state.visitorClose = !!site.visitor_close;
     applyNote();
     if (site.lang) applyLang(String(site.lang).toLowerCase());
     if (site.accent) root.style.setProperty('--cl-accent', site.accent);
@@ -233,7 +315,7 @@
         }
         html += '</div>';
       }
-      if (i === state.messages.length - 1 && m.collect && m.collect.kind === 'form') {
+      if (state.status !== 'closed' && i === state.messages.length - 1 && m.collect && m.collect.kind === 'form') {
         if (!state.boxAt[m.id]) state.boxAt[m.id] = Date.now();
         var fl = m.collect.fields || [];
         html += '<div class="cl-frm">';
@@ -261,7 +343,7 @@
           '<button type="button" class="cl-frm-send">' + escapeHtml(t('collectSend')) + '</button>' +
           '<button type="button" class="cl-frm-no">' + escapeHtml(t('collectNo')) + '</button>' +
           '</div></div>';
-      } else if (i === state.messages.length - 1 && m.collect && m.collect.kind) {
+      } else if (state.status !== 'closed' && i === state.messages.length - 1 && m.collect && m.collect.kind) {
         if (!state.boxAt[m.id]) state.boxAt[m.id] = Date.now();
         var kd = m.collect.kind;
         var ck = kd === 'email' ? 'email' : (kd === 'phone' ? 'tel' : 'text');
@@ -275,7 +357,7 @@
           '<input class="cl-hp" tabindex="-1" autocomplete="off" aria-hidden="true">' +
           '</div>';
       }
-      if (i === lastOpt && i === state.messages.length - 1 && m.options && m.options.length) {
+      if (state.status !== 'closed' && i === lastOpt && i === state.messages.length - 1 && m.options && m.options.length) {
         var mainOpts = [], navOpts = [];
         for (var oj = 0; oj < m.options.length; oj++) {
           (m.options[oj].nav ? navOpts : mainOpts).push(m.options[oj]);
@@ -296,9 +378,13 @@
         }
       }
     }
+    if (state.status === 'closed') {
+      html += '<div class="cl-ended-div">' + escapeHtml(t('ended')) + '</div>';
+    }
     body.innerHTML = html;
     body.scrollTop = body.scrollHeight;
     if (state.open) { state.seen = state.messages.length; updateBadge(); }
+    applyFoot();
   }
 
   function escapeHtml(s) {
@@ -318,15 +404,7 @@
     stopPolling();
     state.polling = setInterval(function () {
       if (!state.token || !state.open) return;
-      fetch(API + '/api/chat/messages?token=' + encodeURIComponent(state.token))
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) {
-          if (d && d.messages && d.messages.length !== state.messages.length) {
-            state.messages = d.messages;
-            renderMessages();
-          }
-        })
-        .catch(function () {});
+      refreshMessages();
     }, 2500);
   }
   function stopPolling() { if (state.polling) { clearInterval(state.polling); state.polling = null; } }
@@ -343,8 +421,9 @@
           state.token = res.json.token;
           try { localStorage.setItem(STORE, state.token); } catch (e) {}
           applySite(res.json.site);
-          state.messages = res.json.messages || [];
-          if (state.open) { renderMessages(); startPolling(); }
+          state.messages = [];
+          applyPayload(res.json, true);
+          if (state.open) { startPolling(); }
           return state.token;
         })
         .catch(function (e) {
@@ -378,6 +457,9 @@
 
   btn.addEventListener('click', function () { state.open ? close() : open(); });
   root.querySelector('.cl-close').addEventListener('click', close);
+  endBtn.addEventListener('click', endChat);
+  newBtn.addEventListener('click', startNew);
+  reopenBtn.addEventListener('click', reopenChat);
 
   // ── bot traps: the hidden field a human never fills, and how long the card
   //    was on screen before it was sent (a script posts in milliseconds)
@@ -402,7 +484,7 @@
     post('/api/chat/message', { token: state.token, text: text, hp: hpVal(), el: boxElapsedMs() })
       .then(function (res) {
         state.sending = false; sendBtn.disabled = false;
-        if (res.ok && res.json.messages) { state.messages = res.json.messages; renderMessages(); }
+        if (res.ok && res.json.messages) { applyPayload(res.json, true); }
         else if (res.status === 429) {
           state.messages.push({ id: 't429-' + Date.now(), role: 'bot', body: t('tooFast') });
           renderMessages();
@@ -427,7 +509,7 @@
     post('/api/chat/form', { token: state.token, values: vals, hp: hpVal(box || root), el: boxElapsedMs() })
       .then(function (res) {
         state.sending = false;
-        if (res.ok && res.json.messages) { state.messages = res.json.messages; renderMessages(); }
+        if (res.ok && res.json.messages) { applyPayload(res.json, true); }
         else if (res.status === 429) {
           state.messages.push({ id: 't429-' + Date.now(), role: 'bot', body: t('tooFast') });
           renderMessages();
@@ -443,7 +525,7 @@
     post('/api/chat/ask/decline', { token: state.token, label: label || '', kind: kind || '', hp: hpVal() })
       .then(function (res) {
         state.sending = false;
-        if (res.ok && res.json.messages) { state.messages = res.json.messages; renderMessages(); }
+        if (res.ok && res.json.messages) { applyPayload(res.json, true); }
       })
       .catch(function () { state.sending = false; });
   }
@@ -522,7 +604,7 @@
     if (!state.token) return;
     fetch(API + '/api/chat/messages?token=' + encodeURIComponent(state.token))
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { if (d && d.messages) { state.messages = d.messages; renderMessages(); } })
+      .then(function (d) { if (d) applyPayload(d); })
       .catch(function () {});
   }
   function showCampaign(c) {
@@ -585,7 +667,7 @@
   if (state.token) {
     post('/api/chat/session', { site_key: SITE_KEY, token: state.token, page: location.href })
       .then(function (res) {
-        if (res.ok) { applySite(res.json.site); state.messages = res.json.messages || []; updateBadge(); }
+        if (res.ok) { applySite(res.json.site); applyPayload(res.json, true); updateBadge(); }
       })
       .catch(function () {});
   }

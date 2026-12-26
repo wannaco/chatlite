@@ -63,6 +63,7 @@ routerAdd("POST", "/api/chat/session", (e) => {
     token: visitor.getString("token"),
     site: h.publicSite(site),
     conversation: conversation ? conversation.id : null,
+    status: conversation ? conversation.getString("status") : null,
     messages: conversation ? h.messagesOf(conversation.id) : [],
   });
 });
@@ -87,7 +88,48 @@ routerAdd("POST", "/api/chat/message", (e) => {
   }
 
   var conv = h.latestConversation(visitor.id);
-  if (!conv || conv.getString("status") === "closed") {
+
+  // honeypot: the widget's hidden field — only a bot fills it
+  if (toString(body.hp || "")) {
+    return e.json(200, { messages: conv ? h.messagesOf(conv.id) : [], status: conv ? conv.getString("status") : null, conversation: conv ? conv.id : null });
+  }
+  // pacing: 15 visitor messages a minute — counted per visitor, not per
+  // conversation, so closing a chat and starting another does not reset it
+  if (!h.allowHit("msg:" + visitor.id, 15, 60 * 1000)) {
+    return e.json(429, { error: "too_fast" });
+  }
+  // 60 visitor messages per visitor in a rolling 24h (same reason: a new
+  // conversation must not hand out a fresh budget)
+  var sent = 0;
+  try {
+    var since = new Date(Date.now() - 24 * 3600 * 1000).toISOString().replace("T", " ");
+    // chat_messages.conversation is a plain id, not a relation, so walk the
+    // visitor's conversations and count their messages in each
+    var vconvs = $app.findRecordsByFilter("chat_conversations", "visitor = {:v}", "", 100, 0, { v: visitor.id });
+    for (var vi = 0; vi < vconvs.length && sent < 60; vi++) {
+      sent += $app.findRecordsByFilter(
+        "chat_messages",
+        "conversation = {:c} && role = 'visitor' && created >= {:d}",
+        "",
+        61, 0,
+        { c: vconvs[vi].id, d: since }
+      ).length;
+    }
+  } catch (err) {}
+  if (sent >= 60) return e.json(429, { error: "conversation_limit" });
+
+  // a closed conversation: the site decides whether the next message reopens
+  // it (after_close = reopen | ask) or starts a fresh one (new)
+  var reopened = false;
+  if (conv && conv.getString("status") === "closed") {
+    if (h.afterClose(site) === "reopen") {
+      h.markReopened(conv);
+      reopened = true;
+    } else {
+      conv = null;
+    }
+  }
+  if (!conv) {
     var ccol = $app.findCollectionByNameOrId("chat_conversations");
     conv = new Record(ccol);
     conv.set("site", site.id);
@@ -98,30 +140,18 @@ routerAdd("POST", "/api/chat/message", (e) => {
     $app.save(conv);
   }
 
-  // honeypot: the widget's hidden field — only a bot fills it
-  if (toString(body.hp || "")) return e.json(200, { messages: h.messagesOf(conv.id) });
-  // pacing: 15 visitor messages a minute, 60 in a conversation
-  if (!h.allowHit("msg:" + conv.id, 15, 60 * 1000)) {
-    return e.json(429, { error: "too_fast" });
-  }
-  var sent = 0;
-  try {
-    sent = $app.findRecordsByFilter("chat_messages", "conversation = {:c} && role = 'visitor'", "", 100, 0, { c: conv.id }).length;
-  } catch (err) {}
-  if (sent >= 60) return e.json(429, { error: "conversation_limit" });
   h.addMessage(conv, "visitor", text);
 
   if (conv.getBool("bot")) {
     h.runAutomations(site, visitor, conv, text);
   } else {
     // the bot is off: the visitor is waiting for a human -> queue it as pending
-    if (conv.getString("status") !== "closed") {
-      conv.set("status", "pending");
-      $app.save(conv);
-    }
+    conv.set("status", "pending");
+    $app.save(conv);
     // only ping the team when nobody is actually handling this chat:
     // skip when it is assigned to an agent, or when an agent has already
-    // replied in it (the reply auto-assigns, so this covers both)
+    // replied in it (the reply auto-assigns, so this covers both). a chat the
+    // visitor just reopened always pings again
     var assigned = conv.getString("assignee") || "";
     var handled = false;
     if (!assigned) {
@@ -134,7 +164,7 @@ routerAdd("POST", "/api/chat/message", (e) => {
       );
       handled = prev.length > 0;
     }
-    if (!assigned && !handled) {
+    if (!assigned && (!handled || reopened)) {
       h.notifyWebhook(site, {
         event: "chatlite.message",
         site: site.getString("name"),
@@ -145,7 +175,130 @@ routerAdd("POST", "/api/chat/message", (e) => {
     }
   }
 
-  return e.json(200, { messages: h.messagesOf(conv.id) });
+  return e.json(200, { messages: h.messagesOf(conv.id), status: conv.getString("status"), conversation: conv.id });
+});
+
+// ── POST /api/chat/close ───────────────────────────────────────────────────
+// the visitor ends the chat themselves (only when the site allows it)
+
+routerAdd("POST", "/api/chat/close", (e) => {
+  var h = require(__hooks + "/utils.js");
+  var body = e.requestInfo().body || {};
+  var visitor = h.visitorByToken(body.token);
+  if (!visitor) return e.json(401, { error: "unknown_visitor" });
+
+  var site;
+  try {
+    site = $app.findRecordById("chat_sites", visitor.getString("site"));
+  } catch (err) {
+    return e.json(404, { error: "unknown_site" });
+  }
+  if (!site.getBool("visitor_close")) return e.json(403, { error: "forbidden" });
+
+  var conv = h.latestConversation(visitor.id);
+  if (!conv) return e.json(404, { error: "unknown_conversation" });
+
+  if (!h.allowHit("close:" + visitor.id, 10, 60 * 1000)) {
+    return e.json(429, { error: "too_fast" });
+  }
+  if (conv.getString("status") !== "closed") h.markClosed(conv, "visitor");
+
+  return e.json(200, {
+    messages: h.messagesOf(conv.id),
+    conversation: conv.id,
+    status: conv.getString("status"),
+    closed_by: conv.getString("closed_by"),
+    visitor_close: site.getBool("visitor_close"),
+    after_close: h.afterClose(site),
+  });
+});
+
+// ── POST /api/chat/reopen ──────────────────────────────────────────────────
+// the visitor takes a closed chat back (after_close = reopen | ask)
+
+routerAdd("POST", "/api/chat/reopen", (e) => {
+  var h = require(__hooks + "/utils.js");
+  var body = e.requestInfo().body || {};
+  var visitor = h.visitorByToken(body.token);
+  if (!visitor) return e.json(401, { error: "unknown_visitor" });
+
+  var site;
+  try {
+    site = $app.findRecordById("chat_sites", visitor.getString("site"));
+  } catch (err) {
+    return e.json(404, { error: "unknown_site" });
+  }
+  if (h.afterClose(site) === "new") return e.json(403, { error: "forbidden" });
+
+  var conv = h.latestConversation(visitor.id);
+  if (!conv) return e.json(404, { error: "unknown_conversation" });
+
+  if (conv.getString("status") === "closed") h.markReopened(conv);
+
+  return e.json(200, {
+    messages: h.messagesOf(conv.id),
+    conversation: conv.id,
+    status: conv.getString("status"),
+    closed_by: conv.getString("closed_by"),
+    visitor_close: site.getBool("visitor_close"),
+    after_close: h.afterClose(site),
+  });
+});
+
+// ── POST /api/chat/conversation/new ────────────────────────────────────────
+// the visitor asks for a fresh conversation; the closed one stays in the inbox
+
+routerAdd("POST", "/api/chat/conversation/new", (e) => {
+  var h = require(__hooks + "/utils.js");
+  var body = e.requestInfo().body || {};
+  var visitor = h.visitorByToken(body.token);
+  if (!visitor) return e.json(401, { error: "unknown_visitor" });
+
+  var site;
+  try {
+    site = $app.findRecordById("chat_sites", visitor.getString("site"));
+  } catch (err) {
+    return e.json(404, { error: "unknown_site" });
+  }
+
+  // already in a live conversation -> hand it back instead of stacking another
+  var cur = h.latestConversation(visitor.id);
+  if (cur && cur.getString("status") !== "closed") {
+    return e.json(200, {
+      messages: h.messagesOf(cur.id),
+      conversation: cur.id,
+      status: cur.getString("status"),
+      closed_by: cur.getString("closed_by"),
+      visitor_close: site.getBool("visitor_close"),
+      after_close: h.afterClose(site),
+    });
+  }
+  if (!h.allowHit("new:" + visitor.id, 5, 60 * 1000)) {
+    return e.json(429, { error: "too_fast" });
+  }
+
+  var ccol = $app.findCollectionByNameOrId("chat_conversations");
+  var conv = new Record(ccol);
+  conv.set("site", site.id);
+  conv.set("visitor", visitor.id);
+  conv.set("status", "open");
+  conv.set("bot", site.getBool("bot_enabled"));
+  conv.set("tags", "[]");
+  $app.save(conv);
+
+  var greeting = site.getString("greeting");
+  if (greeting) h.addMessage(conv, "bot", greeting);
+  var menu = h.getMenu(site);
+  if (menu) h.sendMenu(conv, menu, site, []);
+
+  return e.json(200, {
+    messages: h.messagesOf(conv.id),
+    conversation: conv.id,
+    status: conv.getString("status"),
+    closed_by: "",
+    visitor_close: site.getBool("visitor_close"),
+    after_close: h.afterClose(site),
+  });
 });
 
 // ── POST /api/chat/form ─────────────────────────────────────────────────────
@@ -239,7 +392,18 @@ routerAdd("GET", "/api/chat/messages", (e) => {
   var visitor = h.visitorByToken(token);
   if (!visitor) return e.json(401, { error: "unknown_visitor" });
   var conv = h.latestConversation(visitor.id);
-  return e.json(200, { messages: conv ? h.messagesOf(conv.id) : [] });
+  var out = {
+    messages: conv ? h.messagesOf(conv.id) : [],
+    conversation: conv ? conv.id : null,
+    status: conv ? conv.getString("status") : null,
+    closed_by: conv ? conv.getString("closed_by") : "",
+  };
+  try {
+    var site = $app.findRecordById("chat_sites", visitor.getString("site"));
+    out.visitor_close = site.getBool("visitor_close");
+    out.after_close = h.afterClose(site);
+  } catch (err) {}
+  return e.json(200, out);
 });
 
 // ── POST /api/chat/agent-reply (agent or superuser) ────────────────────────
@@ -277,10 +441,10 @@ routerAdd("POST", "/api/chat/agent-reply", (e) => {
   }
 
   conv.set("bot", false); // a human took over
-  conv.set("status", "open");   // answered -> leaves the pending queue
   conv.set("agent", agentName);
   if (!conv.getString("assignee") && agentId) conv.set("assignee", agentId);
-  $app.save(conv);
+  // answered -> leaves the pending queue; a closed chat is reopened by the reply
+  h.markReopened(conv);
 
   var out = text;
   if (signature && toString(body.sign) !== "false") out = text + "\n\n" + signature;

@@ -84,7 +84,20 @@ function visitorByToken(token) {
 }
 
 function latestConversation(visitorId) {
+  // the conversation the visitor is in: the newest one that is still alive.
+  // when they all are closed we fall back to the newest closed one, so the
+  // widget can show that thread with the "chat ended" divider and the
+  // start-new / reopen buttons the site allows.
   var rows = $app.findRecordsByFilter(
+    "chat_conversations",
+    "visitor = {:v} && status != 'closed'",
+    "-created",
+    1,
+    0,
+    { v: visitorId }
+  );
+  if (rows.length) return rows[0];
+  rows = $app.findRecordsByFilter(
     "chat_conversations",
     "visitor = {:v}",
     "-created",
@@ -93,6 +106,34 @@ function latestConversation(visitorId) {
     { v: visitorId }
   );
   return rows.length ? rows[0] : null;
+}
+
+// what the widget offers once the conversation is closed:
+// "new" (start a new one) | "reopen" (reopen this one) | "ask" (both)
+function afterClose(site) {
+  var a = site ? site.getString("after_close") : "";
+  return a === "reopen" || a === "ask" ? a : "new";
+}
+
+// close a conversation and record who did it: "visitor" | "agent" | "auto"
+function markClosed(conv, by) {
+  conv.set("status", "closed");
+  conv.set("closed_by", by || "");
+  conv.set("closed_at", new Date().toISOString());
+  // a closed chat is not waiting for an answer any more
+  conv.set("awaiting", "");
+  conv.set("awaiting_tries", 0);
+  conv.set("awaiting_key", "");
+  conv.set("unread_agent", 0);
+  $app.save(conv);
+}
+
+// put a closed conversation back in play (visitor reopen / agent reply)
+function markReopened(conv) {
+  conv.set("status", "open");
+  conv.set("closed_by", "");
+  conv.set("closed_at", "");
+  $app.save(conv);
 }
 
 function messagesOf(convId, includeInternal) {
@@ -184,6 +225,8 @@ function publicSite(site) {
     whatsapp: site.getString("whatsapp"),
     greeting: site.getString("greeting"),
     lang: site.getString("lang") || "es",
+    visitor_close: site.getBool("visitor_close"),
+    after_close: afterClose(site),
   };
 }
 
@@ -1011,8 +1054,7 @@ function runTimers() {
 
       // 3. auto-close after N days of silence
       if (t.autoclose_days > 0 && age > t.autoclose_days * 86400 * 1000) {
-        conv.set("status", "closed");
-        $app.save(conv);
+        markClosed(conv, "auto");
         addTag(conv, "auto-closed");
       }
     }
@@ -1062,6 +1104,9 @@ module.exports = {
   siteByKey: siteByKey,
   visitorByToken: visitorByToken,
   latestConversation: latestConversation,
+  afterClose: afterClose,
+  markClosed: markClosed,
+  markReopened: markReopened,
   messagesOf: messagesOf,
   addMessage: addMessage,
   addTag: addTag,
