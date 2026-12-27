@@ -71,10 +71,10 @@ Log in with the email/password from the installer. That's it — ChatLite is run
 Copy this line into your site, just before `</body>`:
 
 ```html
-<script src="http://<your-server>:8090/widget.js" data-site="mayorga-demo" defer></script>
+<script src="http://<your-server>:8090/widget.js" data-site="example" defer></script>
 ```
 
-`data-site` is the site's **site_key**. ChatLite ships with one sample site (`mayorga-demo`) — open the
+`data-site` is the site's **site_key**. ChatLite ships with one sample site (`example`) — open the
 inbox's **⚙** button to change its name, greeting, colours or menu, or create a new site from the site
 selector at the top of the sidebar (**＋ New site…**). Each site has its own widget, settings and
 conversations.
@@ -605,7 +605,7 @@ python3 setup.py            # collections + the sample site
 ```
 
 - Demo: http://127.0.0.1:8093/demo/ · Inbox: http://127.0.0.1:8093/inbox/ · Admin: http://127.0.0.1:8093/_/
-- `python3 setup.py` is idempotent: it creates the collections and seeds the `mayorga-demo` site.
+- `python3 setup.py` is idempotent: it creates the collections and seeds the `example` site.
 - The Docker image is built by `.github/workflows/build-push.yml` on every push to `main` →
   `ghcr.io/wannaco/chatlite:latest` (amd64 + arm64).
 

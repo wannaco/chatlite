@@ -1,92 +1,58 @@
 /// <reference path="../pb_data/types.d.ts" />
-// Seed the demo site (mayorga-demo) so a fresh container is usable without setup.py.
+// Seed one neutral starter site (site_key "example") so a fresh container is
+// usable without setup.py. No WhatsApp number and no office hours (= always
+// open): the owner fills those in from the inbox settings.
 migrate((app) => {
   const collection = app.findCollectionByNameOrId("pbc_1137538920");
 
-  try {
-    app.findFirstRecordByData("chat_sites", "site_key", "mayorga-demo");
-    return; // already seeded
-  } catch (err) {
-    // not found -> create it
+  for (const key of ["example", "mayorga-demo"]) {
+    try {
+      app.findFirstRecordByData("chat_sites", "site_key", key);
+      return; // a starter site already exists
+    } catch (err) {
+      // not found -> keep looking
+    }
   }
 
   const rec = new Record(collection);
-  rec.set("name", "Mayorga Autopartes");
-  rec.set("site_key", "mayorga-demo");
-  rec.set("greeting", "¡Hola! 👋 ¿En qué te podemos ayudar? Si buscás un repuesto, contanos marca, modelo y año.");
-  rec.set("away_message", "Estamos fuera de horario. Dejanos tu correo o escribinos por WhatsApp y te respondemos a primera hora.");
-  rec.set("whatsapp", "50361813470");
+  rec.set("name", "Example site");
+  rec.set("site_key", "example");
+  rec.set("greeting", "Hi! 👋 How can we help you today?");
+  rec.set("away_message", "We're closed right now. Leave your email or phone number and we'll get back to you as soon as we're open.");
+  rec.set("whatsapp", "");
   rec.set("accent", "#FF4B12");
-  rec.set("timezone", "America/El_Salvador");
-  rec.set("utc_offset", -6);
-  rec.set("lang", "es");
-  rec.set("hours", {
-    "1": [["08:00", "18:00"]],
-    "2": [["08:00", "18:00"]],
-    "3": [["08:00", "18:00"]],
-    "4": [["08:00", "18:00"]],
-    "5": [["08:00", "18:00"]],
-    "6": [["08:00", "13:00"]],
-    "0": [],
-  });
+  rec.set("timezone", "UTC");
+  rec.set("utc_offset", 0);
+  rec.set("lang", "en");
   rec.set("rules", [
     {
-      match: ["precio", "cuánto", "cuanto", "cotizar", "cotización", "cotizacion", "cuesta"],
-      reply: "¡Con gusto te cotizamos! Mandanos marca, modelo, año y la pieza — o tocá «Seguir por WhatsApp» acá abajo.",
+      match: ["price", "prices", "cost", "quote", "how much"],
+      reply: "Happy to help with prices. Tell us what you need and we'll get back to you with a quote.",
       tag: "pricing",
     },
     {
-      match: ["horario", "abierto", "hora", "atienden"],
-      reply: "Atendemos de lunes a viernes de 8:00 a 18:00 y sábados de 8:00 a 13:00.",
+      match: ["hours", "open", "opening", "closed"],
+      reply: "Leave your question here and we'll answer as soon as we can.",
       tag: "hours",
-    },
-    {
-      match: ["envío", "envio", "enviar", "domicilio", "entrega"],
-      reply: "Entregamos en San Salvador en 24–48 h y enviamos a todo el país. ¿A qué lugar lo necesitás?",
-      tag: "shipping",
     },
   ]);
   rec.set("bot_enabled", true);
   rec.set("enabled", true);
   rec.set("menu", {
-      "prompt": "¿Qué necesitás? Elegí una opción:",
-      "home_keywords": [
-          "menu",
-          "menú",
-          "inicio"
-      ],
-      "handoff_message": "Te paso con una persona del equipo — en breve te respondemos por acá.",
-      "items": [
-          {
-              "key": "cotizar",
-              "label": "Cotizar un repuesto",
-              "reply": "¡Con gusto! Mandanos marca, modelo y año de tu carro y qué repuesto necesitás.",
-              "tag": "pricing"
-          },
-          {
-              "key": "horario",
-              "label": "Horario y ubicación",
-              "reply": "Atendemos de lunes a viernes de 8:00 a 18:00 y sábados de 8:00 a 13:00.",
-              "tag": "hours"
-          },
-          {
-              "key": "envios",
-              "label": "Envíos y entregas",
-              "reply": "Entregamos en San Salvador en 24–48 h y enviamos a todo el país.",
-              "tag": "shipping"
-          },
-          {
-              "key": "humano",
-              "label": "Hablar con una persona",
-              "handoff": true
-          }
-      ]
+    prompt: "What can we help you with?",
+    home_keywords: ["menu", "start"],
+    handoff_message: "Connecting you with someone from the team. We'll reply here shortly.",
+    items: [
+      { key: "prices", label: "Prices and quotes", reply: "Tell us what you need and we'll get back to you with a quote.", tag: "pricing" },
+      { key: "hours", label: "Opening hours", reply: "Leave your question here and we'll answer as soon as we can.", tag: "hours" },
+      { key: "person", label: "Talk to a person", handoff: true },
+    ],
   });
 
   app.save(rec);
 }, (app) => {
   try {
-    const rec = app.findFirstRecordByData("chat_sites", "site_key", "mayorga-demo");
+    const rec = app.findFirstRecordByData("chat_sites", "site_key", "example");
     app.delete(rec);
   } catch (err) {
     // nothing to roll back
