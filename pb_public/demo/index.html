@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Mayorga Autopartes — demo de ChatLite</title>
+<title>Example Business — ChatLite demo</title>
 <style>
   :root { --ink:#08090b; --flame:#FF4B12; --cream:#f7f6f3; }
   * { box-sizing: border-box; }
@@ -28,31 +28,31 @@
 </head>
 <body>
 <header>
-  <b>MAYORGA <span>AUTOPARTES</span></b>
+  <b>EXAMPLE <span>BUSINESS</span></b>
   <span style="font-size:13px;opacity:.75">demo · ChatLite (PocketBase)</span>
 </header>
 
 <section class="hero">
-  <h1>El repuesto que buscás,<br><em>sin vueltas.</em></h1>
-  <p>Autopartes nuevas, originales y genéricas para tu carro en El Salvador. Mandanos marca, modelo y año y te cotizamos al toque.</p>
-  <a class="cta" href="#contacto">Cotizar por WhatsApp</a>
+  <h1>Questions answered,<br><em>day or night.</em></h1>
+  <p>This is a sample page for trying ChatLite. Open the chat in the bottom-right corner and pick an option from the menu, or type a question.</p>
+  <a class="cta" href="#contacto">See what it does</a>
 </section>
 
 <main id="contacto">
   <div class="cards">
-    <div class="card"><h3>Frenos</h3><p>Pastillas, discos y tambores, líquido de frenos, cilindros.</p></div>
-    <div class="card"><h3>Suspensión</h3><p>Amortiguadores, rótulas, bujes, horquillas.</p></div>
-    <div class="card"><h3>Motor</h3><p>Bombas de agua, kits de tiempo, empaques, correas.</p></div>
-    <div class="card"><h3>Filtros</h3><p>Aceite, aire y combustible. Secadores.</p></div>
+    <div class="card"><h3>Menu buttons</h3><p>Visitors tap an option and get an answer straight away.</p></div>
+    <div class="card"><h3>Keyword replies</h3><p>Common questions like prices or opening hours get an automatic reply.</p></div>
+    <div class="card"><h3>Leads</h3><p>An email or phone number typed in the chat is saved with the conversation.</p></div>
+    <div class="card"><h3>Hand-off</h3><p>"Talk to a person" sends the chat to your team's inbox.</p></div>
   </div>
   <p class="note">
-    <strong>Demo:</strong> al abrir el chat (abajo a la derecha) se crea una conversación en PocketBase y el bot
-    responde con reglas de palabras clave (precio, horario, envíos). Si escribís un teléfono o correo, queda
-    guardado como lead y el <code>notify_webhook</code> del sitio recibe un POST.
+    <strong>Demo:</strong> opening the chat creates a conversation in PocketBase. The bot answers from the menu
+    and the keyword rules of the "example" site. If you type a phone number or email, it is saved as a lead and
+    the site's <code>notify_webhook</code> receives a POST. Change all of it from the inbox settings.
   </p>
 </main>
 
-<footer>Mayorga Autopartes · demo local — ChatLite sobre PocketBase · <a href="/side-by-side/" style="color:#FF4B12">Ver cliente + inbox lado a lado →</a></footer>
+<footer>Example Business · ChatLite demo on PocketBase · <a href="/side-by-side/" style="color:#FF4B12">See the visitor and the inbox side by side →</a></footer>
 
 <script>
   // Some virtualized/GPU-less browsers show a black tab after switching away and
@@ -63,6 +63,6 @@
     requestAnimationFrame(function () { document.body.style.transform = ''; });
   });
 </script>
-<script src="/widget.js" data-site="mayorga-demo"></script>
+<script src="/widget.js" data-site="example"></script>
 </body>
 </html>

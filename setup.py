@@ -17,7 +17,7 @@ PB = os.environ.get("PB", "http://127.0.0.1:8093").rstrip("/")
 ADMIN_EMAIL = os.environ.get("PB_ADMIN") or os.environ.get("CHATLITE_ADMIN_EMAIL") or ""
 ADMIN_PASS = os.environ.get("PB_PASS") or os.environ.get("CHATLITE_ADMIN_PASSWORD") or ""
 
-SITE_KEY = "mayorga-demo"
+SITE_KEY = "example"
 
 
 def call(method, path, body=None, token=None):
@@ -120,64 +120,36 @@ COLLECTIONS = [
 ]
 
 SITE = {
-    "name": "Mayorga Autopartes",
+    "name": "Example site",
     "site_key": SITE_KEY,
-    "greeting": "¡Hola! 👋 ¿En qué te podemos ayudar? Si buscás un repuesto, contanos marca, modelo y año.",
-    "away_message": "Estamos fuera de horario. Dejanos tu correo o escribinos por WhatsApp y te respondemos a primera hora.",
-    "whatsapp": "50361813470",
+    "greeting": "Hi! 👋 How can we help you today?",
+    "away_message": "We're closed right now. Leave your email or phone number and we'll get back to you as soon as we're open.",
+    "whatsapp": "",  # e.g. "15551234567": adds a "Continue on WhatsApp" button
     "accent": "#FF4B12",
-    "timezone": "America/El_Salvador",
-    "utc_offset": -6,
-    "lang": "es",  # widget UI language: es | en
-    # 0=sunday … 6=saturday, each a list of [from, to] local times
-    "hours": {
-        "1": [["08:00", "18:00"]], "2": [["08:00", "18:00"]], "3": [["08:00", "18:00"]],
-        "4": [["08:00", "18:00"]], "5": [["08:00", "18:00"]], "6": [["08:00", "13:00"]], "0": [],
-    },
+    "timezone": "UTC",
+    "utc_offset": 0,
+    "lang": "en",  # widget UI language: es | en
+    # Office hours, optional: 0=sunday … 6=saturday, each a list of [from, to]
+    # local times. Left out = always open.
     "rules": [
-        {"match": ["precio", "cuánto", "cuanto", "cotizar", "cotización", "cotizacion", "cuesta"],
-         "reply": "¡Con gusto te cotizamos! Mandanos marca, modelo, año y la pieza — o tocá «Seguir por WhatsApp» acá abajo.",
+        {"match": ["price", "prices", "cost", "quote", "how much"],
+         "reply": "Happy to help with prices. Tell us what you need and we'll get back to you with a quote.",
          "tag": "pricing"},
-        {"match": ["horario", "abierto", "hora", "atienden"],
-         "reply": "Atendemos de lunes a viernes de 8:00 a 18:00 y sábados de 8:00 a 13:00.",
+        {"match": ["hours", "open", "opening", "closed"],
+         "reply": "Leave your question here and we'll answer as soon as we can.",
          "tag": "hours"},
-        {"match": ["envío", "envio", "enviar", "domicilio", "entrega"],
-         "reply": "Entregamos en San Salvador en 24–48 h y enviamos a todo el país. ¿A qué lugar lo necesitás?",
-         "tag": "shipping"},
     ],
     "menu": {
-            "prompt": "¿Qué necesitás? Elegí una opción:",
-            "home_keywords": [
-                    "menu",
-                    "menú",
-                    "inicio"
-            ],
-            "handoff_message": "Te paso con una persona del equipo — en breve te respondemos por acá.",
-            "items": [
-                    {
-                            "key": "cotizar",
-                            "label": "Cotizar un repuesto",
-                            "reply": "¡Con gusto! Mandanos marca, modelo y año de tu carro y qué repuesto necesitás.",
-                            "tag": "pricing"
-                    },
-                    {
-                            "key": "horario",
-                            "label": "Horario y ubicación",
-                            "reply": "Atendemos de lunes a viernes de 8:00 a 18:00 y sábados de 8:00 a 13:00.",
-                            "tag": "hours"
-                    },
-                    {
-                            "key": "envios",
-                            "label": "Envíos y entregas",
-                            "reply": "Entregamos en San Salvador en 24–48 h y enviamos a todo el país.",
-                            "tag": "shipping"
-                    },
-                    {
-                            "key": "humano",
-                            "label": "Hablar con una persona",
-                            "handoff": true
-                    }
-            ]
+        "prompt": "What can we help you with?",
+        "home_keywords": ["menu", "start"],
+        "handoff_message": "Connecting you with someone from the team. We'll reply here shortly.",
+        "items": [
+            {"key": "prices", "label": "Prices and quotes",
+             "reply": "Tell us what you need and we'll get back to you with a quote.", "tag": "pricing"},
+            {"key": "hours", "label": "Opening hours",
+             "reply": "Leave your question here and we'll answer as soon as we can.", "tag": "hours"},
+            {"key": "person", "label": "Talk to a person", "handoff": True},
+        ],
     },
     "bot_enabled": True,
     "enabled": True,
