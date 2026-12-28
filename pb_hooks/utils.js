@@ -753,6 +753,45 @@ function handoffAfterAsk(site, visitor, conv) {
 }
 
 /**
+ * A bot message that ends a branch of the menu (an answer with nothing under
+ * it, or a question/form that is finished): it carries "Back" (to the list the
+ * option came from) and "Main menu" buttons so the visitor is never stuck
+ * having to type "menu". "__leaf" on menu_path tells Back to re-show that list
+ * rather than go one level up.
+ */
+function replyWithNav(site, conv, text, link) {
+  var menu = getMenu(site);
+  if (!menu) {
+    addMessage(conv, "bot", text, null, link || null);
+    return;
+  }
+  var NL = navLabels(site);
+  var mpath = (readJSONField(conv, "menu_path", []) || []).filter(function (k) { return k !== "__leaf"; });
+  addMessage(conv, "bot", text, menuOptions([], { home: NL.home, back: mpath.length ? NL.back : null }), link || null);
+  try {
+    conv.set("menu_path", JSON.stringify(mpath.concat(["__leaf"])));
+    $app.save(conv);
+  } catch (err) {}
+}
+
+/**
+ * A question asked by a menu option is over (answered, declined, or given up
+ * on): an option set to hand off passes the chat to a person; any other option
+ * ends with the Back / Main menu buttons.
+ */
+function finishAsk(site, visitor, conv, text) {
+  var key = String(conv.getString("awaiting_key") || "");
+  var menu = getMenu(site);
+  var item = key && menu ? findMenuItem(menu, key) : null;
+  if (item && item.handoff) {
+    if (text) addMessage(conv, "bot", text);
+    performHandoff(site, visitor, conv, item, menu);
+    return;
+  }
+  if (text) replyWithNav(site, conv, text);
+}
+
+/**
  * The backend automations, run after every visitor message while the
  * conversation is still on the bot:
  *   - away message outside business hours (once per conversation)
@@ -773,8 +812,7 @@ function runAutomations(site, visitor, conv, text) {
       conv.set("awaiting", "");
       conv.set("awaiting_tries", 0);
       $app.save(conv);
-      addMessage(conv, "bot", askText(site, awaiting, "declined"));
-      handoffAfterAsk(site, visitor, conv);
+      finishAsk(site, visitor, conv, askText(site, awaiting, "declined"));
       return;
     }
 
@@ -787,8 +825,7 @@ function runAutomations(site, visitor, conv, text) {
         conv.set("awaiting", "");
         $app.save(conv);
         addTag(conv, "lead");
-        addMessage(conv, "bot", askText(site, "phone", "done"));
-        handoffAfterAsk(site, visitor, conv);
+        finishAsk(site, visitor, conv, askText(site, "phone", "done"));
         return;
       }
     } else if (awaiting === "name") {
@@ -800,8 +837,7 @@ function runAutomations(site, visitor, conv, text) {
         conv.set("awaiting_tries", 0);
         $app.save(conv);
         addTag(conv, "lead");
-        addMessage(conv, "bot", askText(site, "name", "done"));
-        handoffAfterAsk(site, visitor, conv);
+        finishAsk(site, visitor, conv, askText(site, "name", "done"));
         return;
       }
     } else if (awaiting === "text") {
@@ -820,8 +856,7 @@ function runAutomations(site, visitor, conv, text) {
         conv.set("awaiting", "");
         conv.set("awaiting_tries", 0);
         $app.save(conv);
-        addMessage(conv, "bot", askText(site, "text", "done"));
-        handoffAfterAsk(site, visitor, conv);
+        finishAsk(site, visitor, conv, askText(site, "text", "done"));
         return;
       }
     } else {
@@ -833,8 +868,7 @@ function runAutomations(site, visitor, conv, text) {
         conv.set("awaiting", "");
         $app.save(conv);
         addTag(conv, "lead");
-        addMessage(conv, "bot", askText(site, "email", "done"));
-        handoffAfterAsk(site, visitor, conv);
+        finishAsk(site, visitor, conv, askText(site, "email", "done"));
         return;
       }
     }
@@ -852,8 +886,7 @@ function runAutomations(site, visitor, conv, text) {
         conv.set("awaiting", "");
         conv.set("awaiting_tries", 0);
         $app.save(conv);
-        addMessage(conv, "bot", askText(site, awaiting, "declined"));
-        handoffAfterAsk(site, visitor, conv);
+        finishAsk(site, visitor, conv, askText(site, awaiting, "declined"));
         return;
       }
       conv.set("awaiting_tries", tries);
@@ -930,7 +963,7 @@ function runAutomations(site, visitor, conv, text) {
           return;
         }
         if (hit.reply) {
-          addMessage(conv, "bot", hit.reply, null, hit.link || null);
+          replyWithNav(site, conv, hit.reply, hit.link || null);
           return;
         }
       }
@@ -1173,4 +1206,6 @@ module.exports = {
   nodeAtPath: nodeAtPath,
   nodeItems: nodeItems,
   menuOptions: menuOptions,
+  replyWithNav: replyWithNav,
+  finishAsk: finishAsk,
 };

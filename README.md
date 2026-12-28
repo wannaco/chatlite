@@ -528,6 +528,12 @@ Where the visitor is gets stored in `chat_conversations.menu_path` (e.g. `["otra
 Typing `volver` / `back` goes one level up, and `menu` / `hola` / `home` (plus the site's
 `home_keywords`) returns to the root menu — that keyword path works at any depth.
 
+**The end of a branch loops back.** An option with only a reply (nothing under it) sends that reply with
+**← Back** (to the list it was picked from) and **🏠 Main menu**, so the visitor never has to type `menu`.
+The same buttons follow a finished question (`ask`) or form, whether it was answered or skipped with
+*No, thanks*. The exception is an option with `handoff`: once its question is answered or skipped, the chat
+goes to a person and no buttons are shown.
+
 ### Pending queue (`status = pending`)
 
 A conversation lands in the sidebar **Cola (N)** filter when the visitor asks for a person (menu option with
