@@ -156,7 +156,17 @@
     '.cl-camp-b{padding:12px 14px 14px;position:relative}',
     '.cl-camp-msg{font-size:13.5px;line-height:1.45;white-space:pre-wrap;padding-right:18px}',
     '.cl-camp-cta{margin-top:10px;border:0;border-radius:9px;background:var(--cl-accent,#0099e5);color:#fff;font:inherit;font-weight:600;font-size:13px;padding:9px 14px;cursor:pointer}',
-    '.cl-camp-x{position:absolute;top:4px;right:6px;background:none;border:0;font-size:18px;line-height:1;cursor:pointer;color:#8b98a5;padding:2px 4px}'
+    '.cl-camp-x{position:absolute;top:4px;right:6px;background:none;border:0;font-size:18px;line-height:1;cursor:pointer;color:#8b98a5;padding:2px 4px}',
+    // small screens: the panel takes the whole screen instead of floating in a
+    // corner, the way a native app screen does (Chatwoot behaves the same)
+    '@media (max-width:640px){' +
+      '.cl-root.cl-open .cl-btn{display:none}' +
+      '.cl-panel{position:fixed;top:0;left:0;right:0;bottom:auto;width:100%;height:100vh;height:100dvh;border-radius:0;box-shadow:none}' +
+      '.cl-head{padding-top:calc(14px + env(safe-area-inset-top,0px))}' +
+      '.cl-foot{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}' +
+      '.cl-input{font-size:16px}' +
+      '.cl-body{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}' +
+    '}'
   ].join('');
   var style = document.createElement('style');
   style.textContent = css;
@@ -456,9 +466,29 @@
     }
   }
 
+  // ── mobile: on small screens the panel is the whole screen, so it has to be
+  //    pinned to what is actually visible — otherwise the on-screen keyboard
+  //    slides over the reply box
+  var mqMobile = window.matchMedia ? window.matchMedia('(max-width:640px)') : { matches: false };
+  function fitViewport() {
+    if (!state.open || !mqMobile.matches) { panel.style.height = ''; panel.style.top = ''; return; }
+    var vv = window.visualViewport;
+    if (!vv) return;
+    panel.style.height = Math.round(vv.height) + 'px';
+    panel.style.top = Math.round(vv.offsetTop) + 'px';
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', fitViewport);
+    window.visualViewport.addEventListener('scroll', fitViewport);
+  }
+  window.addEventListener('resize', fitViewport);
+  window.addEventListener('orientationchange', fitViewport);
+
   function open() {
     state.open = true;
     panel.classList.add('cl-open');
+    root.classList.add('cl-open');
+    fitViewport();
     if (state.token) {
       // returning visitor: refresh messages then poll
       refreshMessages();
@@ -466,12 +496,16 @@
     } else {
       ensureSession();
     }
-    input.focus();
+    // on a phone, let the visitor see the screen before the keyboard covers half of it
+    if (!mqMobile.matches) input.focus();
   }
 
   function close() {
     state.open = false;
     panel.classList.remove('cl-open');
+    root.classList.remove('cl-open');
+    panel.style.height = '';
+    panel.style.top = '';
     stopPolling();
   }
 
