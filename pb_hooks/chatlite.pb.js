@@ -6,6 +6,23 @@
 // ── legacy .html URLs → clean paths ───────────────────────────────────────
 // The pages live at pb_public/<name>/index.html, so PocketBase serves them at
 // /inbox/, /demo/, /side-by-side/. Keep the old .html links working.
+// ── assignment -> "<name> joined the chat" for the visitor ────────────────────
+// Runs for every way a chat gets an assignee: the inbox's Assign menu, the
+// auto-assign on an agent's first reply, the API.
+onRecordAfterUpdateSuccess((e) => {
+  var before = "";
+  try { before = e.record.original().getString("assignee") || ""; } catch (err) {}
+  var after = e.record.getString("assignee") || "";
+  if (after && after !== before) {
+    try {
+      require(__hooks + "/utils.js").announceAssignee(e.record, after);
+    } catch (err) {
+      $app.logger().warn("chatlite assignee announcement failed", "err", String(err));
+    }
+  }
+  e.next();
+}, "chat_conversations");
+
 routerAdd("GET", "/inbox.html", (e) => e.redirect(301, "/inbox/"));
 routerAdd("GET", "/demo.html", (e) => e.redirect(301, "/demo/"));
 routerAdd("GET", "/side-by-side.html", (e) => e.redirect(301, "/side-by-side/"));
@@ -65,6 +82,7 @@ routerAdd("POST", "/api/chat/session", (e) => {
     conversation: conversation ? conversation.id : null,
     status: conversation ? conversation.getString("status") : null,
     messages: conversation ? h.messagesOf(conversation.id) : [],
+    agent_name: conversation ? h.agentPublicName(conversation.getString("assignee")) : "",
   });
 });
 
@@ -397,6 +415,8 @@ routerAdd("GET", "/api/chat/messages", (e) => {
     conversation: conv ? conv.id : null,
     status: conv ? conv.getString("status") : null,
     closed_by: conv ? conv.getString("closed_by") : "",
+    // who is looking after this chat, by profile name ("" = nobody yet)
+    agent_name: conv ? h.agentPublicName(conv.getString("assignee")) : "",
   };
   try {
     var site = $app.findRecordById("chat_sites", visitor.getString("site"));

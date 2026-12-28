@@ -126,6 +126,7 @@ The script is loaded with `defer`, so if the button can be clicked before it lan
 | Send / new line | **Enter** sends · **Shift+Enter** starts a new line (Ctrl/⌘+Enter also sends). The box starts one line tall and grows with the text, up to 40% of the screen, then scrolls |
 | Pending queue | sidebar **Cola (N)** filter — conversations waiting for a human (visitor asked for a person, or wrote while the bot is off); an agent reply clears them |
 | Assign | agent dropdown in the thread header — the assignee shows as an avatar + name chip in the list, your own chats are tinted; filter *Todos / Míos / Sin asignar* |
+| What the visitor sees | when a chat is assigned (from the dropdown, or by an agent's first reply) the widget header shows *You are chatting with {name}* / *Te atiende {name}*, a centred *{name} joined the chat* line is added to the thread, and the footer stops saying *Automatic reply*. The name is the agent's profile **Name**, never their email; with no name set the line says *Someone from the team*. Handing the chat to someone else announces the new person; unassigning hides the name again |
 | Internal note (visitor never sees it) | tick **Nota interna** before sending |
 | Canned reply | type **`/`** in the reply box and pick (or *Plantillas…*), edit, send |
 | Link preview card | write an `https://…` URL in a menu reply (or a keyword rule reply): the widget renders it as a card. A menu option can also carry a *Link* field of its own (⚙ → Bot → the option's **Enlace / Link** input) — the card appears under its reply |
