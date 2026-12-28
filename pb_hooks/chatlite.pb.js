@@ -364,7 +364,7 @@ routerAdd("POST", "/api/chat/form", (e) => {
 
   // readable summary in the thread (visitor side, so it reads like an answer)
   h.addMessage(conv, "visitor", parts.join(" \u00b7 ").substring(0, 900));
-  if (site) h.addMessage(conv, "bot", h.askText(site, "form", "done"));
+  if (site) h.replyWithNav(site, conv, h.askText(site, "form", "done"));
   return e.json(200, { messages: h.messagesOf(conv.id) });
 });
 
@@ -398,7 +398,12 @@ routerAdd("POST", "/api/chat/ask/decline", (e) => {
   conv.set("awaiting", "");
   conv.set("awaiting_tries", 0);
   $app.save(conv);
-  if (site) h.addMessage(conv, "bot", h.askText(site, kind, "declined"));
+  // same ending as a typed "no": hand off if the option says so, otherwise
+  // Back / Main menu buttons
+  if (site) {
+    if (kind === "form") h.replyWithNav(site, conv, h.askText(site, kind, "declined"));
+    else h.finishAsk(site, visitor, conv, h.askText(site, kind, "declined"));
+  }
   return e.json(200, { messages: h.messagesOf(conv.id) });
 });
 
