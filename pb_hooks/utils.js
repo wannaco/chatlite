@@ -208,6 +208,47 @@ function addMessage(conv, role, body, options, linkUrl, collect) {
   return rec;
 }
 
+// ── assignment shown to the visitor ─────────────────────────────────────────
+// The name a visitor sees for an agent: their profile name, never the email.
+function agentPublicName(userId) {
+  if (!userId) return "";
+  try {
+    var u = $app.findRecordById("users", userId);
+    return toString(u.getString("name") || "").trim();
+  } catch (err) {
+    return "";
+  }
+}
+
+// Adds a "<name> joined the chat" line (role "system") when a conversation is
+// assigned or handed to someone else. It is saved directly so it does not
+// become the conversation's last message or count as unread.
+function announceAssignee(conv, userId) {
+  if (!conv || !userId) return;
+  var lang = "es";
+  try {
+    lang = $app.findRecordById("chat_sites", conv.getString("site")).getString("lang") || "es";
+  } catch (err) {}
+  var name = agentPublicName(userId);
+  var text;
+  if (lang === "en") text = name ? name + " joined the chat" : "Someone from the team joined the chat";
+  else text = name ? name + " se unió al chat" : "Una persona del equipo se unió al chat";
+
+  // the same person announced last time -> nothing new to tell the visitor
+  try {
+    var last = $app.findRecordsByFilter(
+      "chat_messages", "conversation = {:c} && role = 'system'", "-created", 1, 0, { c: conv.id }
+    );
+    if (last.length && last[0].getString("body") === text) return;
+  } catch (err) {}
+
+  var rec = new Record($app.findCollectionByNameOrId("chat_messages"));
+  rec.set("conversation", conv.id);
+  rec.set("role", "system");
+  rec.set("body", text);
+  $app.save(rec);
+}
+
 function addTag(conv, tag) {
   if (!tag) return;
   var tags = readJSONField(conv, "tags", []);
@@ -1110,6 +1151,8 @@ module.exports = {
   messagesOf: messagesOf,
   addMessage: addMessage,
   addTag: addTag,
+  agentPublicName: agentPublicName,
+  announceAssignee: announceAssignee,
   publicSite: publicSite,
   withinHours: withinHours,
   alreadySaid: alreadySaid,

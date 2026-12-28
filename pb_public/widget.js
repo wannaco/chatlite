@@ -39,7 +39,9 @@
       collectNamePh: 'Tu nombre', collectTextPh: 'Tu respuesta', formPick: 'Elegí…',
       tooFast: 'Estás escribiendo muy rápido — esperá un segundo.',
       end: 'Terminar chat', ended: 'Chat terminado',
-      startNew: 'Iniciar nueva conversación', reopen: 'Reabrir esta conversación'
+      startNew: 'Iniciar nueva conversación', reopen: 'Reabrir esta conversación',
+      withAgent: 'Te atiende {name}',
+      noteAgent: 'Una persona del equipo está atendiendo este chat'
     },
     en: {
       chat: 'Chat', close: 'Close', open: 'Open chat',
@@ -54,7 +56,9 @@
       collectNamePh: 'Your name', collectTextPh: 'Your answer', formPick: 'Pick\u2026',
       tooFast: 'You are sending messages very fast \u2014 give it a second.',
       end: 'End chat', ended: 'Chat ended',
-      startNew: 'Start a new conversation', reopen: 'Reopen this conversation'
+      startNew: 'Start a new conversation', reopen: 'Reopen this conversation',
+      withAgent: 'You are chatting with {name}',
+      noteAgent: 'A person from the team is handling this chat'
     }
   };
   // data-lang on the script tag wins; otherwise the site's `lang` field (default es)
@@ -94,6 +98,10 @@
     '.cl-panel.cl-open{display:flex}',
     '.cl-head{background:var(--cl-accent,#0099e5);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between}',
     '.cl-head b{font-size:15px}',
+    '.cl-tw{display:flex;flex-direction:column;min-width:0}',
+    '.cl-sub{font-size:12px;opacity:.92;display:flex;align-items:center;gap:6px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.cl-sub:before{content:"";width:7px;height:7px;border-radius:50%;background:#3ddc84;flex:none}',
+    '.cl-msg.cl-system{align-self:center;max-width:90%;background:none;border:0;padding:2px 8px;font-size:12px;color:#5b6673;text-align:center}',
     '.cl-close{background:none;border:0;color:#fff;font-size:22px;line-height:1;cursor:pointer;opacity:.85;padding:0 4px}',
     '.cl-acts{display:flex;align-items:center;gap:4px}',
     '.cl-end{display:none;background:none;border:0;color:#fff;cursor:pointer;opacity:.85;padding:0 4px;align-items:center}',
@@ -160,7 +168,7 @@
   root.style.position = 'fixed';
   root.innerHTML =
     '<div class="cl-panel" role="dialog" aria-label="' + t('chat') + '">' +
-      '<div class="cl-head"><b class="cl-title">' + t('chat') + '</b><span class="cl-acts">' +
+      '<div class="cl-head"><span class="cl-tw"><b class="cl-title">' + t('chat') + '</b><span class="cl-sub" style="display:none"></span></span><span class="cl-acts">' +
         '<button type="button" class="cl-end" aria-label="' + t('end') + '" title="' + t('end') + '">' +
           '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>' +
         '</button>' +
@@ -191,6 +199,7 @@
   var btn = root.querySelector('.cl-btn');
   var badge = root.querySelector('.cl-badge');
   var title = root.querySelector('.cl-title');
+  var sub = root.querySelector('.cl-sub');
   var waLink = root.querySelector('.cl-wa');
   var endBtn = root.querySelector('.cl-end');
   var endedEl = root.querySelector('.cl-ended');
@@ -209,7 +218,8 @@
 
   var noteEl = root.querySelector('.cl-note');
   function applyNote() {
-    if (noteEl) noteEl.textContent = (state.site && state.site.whatsapp) ? t('note') : t('noteNoWa');
+    // once a person has the chat, "Automatic reply" is no longer true
+    if (noteEl) noteEl.textContent = state.agentName ? t('noteAgent') : ((state.site && state.site.whatsapp) ? t('note') : t('noteNoWa'));
   }
 
   function applyLang(l) {
@@ -222,6 +232,7 @@
     btn.setAttribute('aria-label', t('open'));
     applyNote();
     if (state.site && state.site.whatsapp) waLink.textContent = t('waLabel');
+    applyAgent();
     applyFoot();
   }
 
@@ -249,9 +260,18 @@
     if (d.closed_by !== undefined) state.closedBy = d.closed_by || '';
     if (d.visitor_close !== undefined) state.visitorClose = !!d.visitor_close;
     if (d.after_close !== undefined) state.afterClose = d.after_close || 'new';
+    if (d.agent_name !== undefined) { state.agentName = d.agent_name || ''; applyAgent(); }
     if (d.messages && (force || d.messages.length !== state.messages.length)) { state.messages = d.messages; changed = true; }
     if (changed) renderMessages();
     applyFoot();
+  }
+
+  // who is looking after the chat, under the title (hidden until someone is assigned)
+  function applyAgent() {
+    var n = state.agentName || '';
+    sub.textContent = n ? t('withAgent').replace('{name}', n) : '';
+    sub.style.display = n ? '' : 'none';
+    applyNote();
   }
 
   function endChat() {
@@ -298,7 +318,7 @@
     }
     for (var i = 0; i < state.messages.length; i++) {
       var m = state.messages[i];
-      var role = m.role === 'visitor' ? 'visitor' : (m.role === 'agent' ? 'agent' : 'bot');
+      var role = m.role === 'visitor' ? 'visitor' : (m.role === 'agent' ? 'agent' : (m.role === 'system' ? 'system' : 'bot'));
       html += '<div class="cl-msg cl-' + role + '">' + escapeHtml(m.body) + '</div>';
       if (m.cards && m.cards.length) {
         html += '<div class="cl-cards">';
